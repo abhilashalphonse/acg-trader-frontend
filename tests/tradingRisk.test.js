@@ -101,7 +101,8 @@ test('new exposure rejects a crossed quote before submission', () => {
     commandState: { uncertain: false },
   });
   assert.equal(result.allowed, false);
-  assert.match(result.reason, /invalid/i);
+  assert.equal(result.code, 'QUOTE_CROSSED');
+  assert.equal(result.reason, 'Trading temporarily unavailable');
 });
 
 
