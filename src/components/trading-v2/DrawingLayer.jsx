@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { exactRiskRatio, isChartOnlyRisk } from '../../utils/chartOnlyRisk.js';
 import { evaluateRiskToolSetup } from '../../utils/tradingRisk.js';
 import { formatInstrumentPrice, instrumentPipSize } from '../../utils/instrumentFormatting.js';
 import DrawingProperties from './DrawingProperties.jsx';
@@ -926,6 +927,7 @@ export default function DrawingLayer({
     const side = drawing.type === 'long-position' ? 'buy' : 'sell';
     const riskDistance = Math.abs(entry - sl);
     const rewardDistance = Math.abs(tp - entry);
+    if (isChartOnlyRisk(drawing)) return {riskReward: exactRiskRatio(drawing)?.ratio ?? null, canCreateOrder:false, plan:{entry,sl,tp,side}};
     const evaluation = evaluateRiskToolSetup({
       plan: { entry, sl, tp, side },
       riskPercent: drawing.riskPercent ?? riskPercent,
@@ -940,7 +942,7 @@ export default function DrawingLayer({
   };
 
   const createOrderFromSelectedRisk = () => {
-    if (!selected || !isRiskDrawingTool(selected.type)) return;
+    if (!selected || !isRiskDrawingTool(selected.type) || isChartOnlyRisk(selected)) return;
     const metrics = riskMetricsFor(selected);
     if (!metrics?.canCreateOrder) return;
     onCreateRiskOrder({
@@ -1165,7 +1167,7 @@ export default function DrawingLayer({
               <button type="button" onClick={cycleSelectedDash} className="grid size-7 place-items-center rounded-md text-[#8194a7] hover:bg-white/[0.05] hover:text-white" title={`Line style: ${selected.style?.dash || 'solid'}`}><MoreHorizontal size={14}/></button>
             </>
           )}
-          {isRiskDrawingTool(selected.type) && (() => {
+          {isRiskDrawingTool(selected.type) && !isChartOnlyRisk(selected) && (() => {
             const metrics = riskMetricsFor(selected);
             return <button type="button" disabled={!metrics?.canCreateOrder} onClick={createOrderFromSelectedRisk} className="h-7 shrink-0 rounded-md border border-[#195be1] bg-[#0d1a22] px-2 text-[8px] font-black text-[#195be1] hover:bg-[#102431] disabled:cursor-not-allowed disabled:border-white/[0.07] disabled:bg-[#0a0a0a] disabled:text-[#52616e]" title={metrics?.canCreateOrder ? 'Load this risk setup into the order planner' : (metrics?.message || 'Risk setup cannot create an order')}>Create order</button>;
           })()}

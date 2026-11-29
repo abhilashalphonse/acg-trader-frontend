@@ -1,4 +1,5 @@
 import React from 'react';
+import { exactRiskRatio, isChartOnlyRisk } from '../../utils/chartOnlyRisk.js';
 import { formatInstrumentPrice } from '../../utils/instrumentFormatting.js';
 import { drawingOpacity, drawingStrokeWidth, DEFAULT_DRAWING_COLOR } from '../../utils/drawingAppearance.js';
 import { clampRiskTag, riskPositionReadout } from '../../utils/riskPositionReadout.js';
@@ -63,7 +64,9 @@ export default function RiskPositionDrawing({
   const entryColor = drawing.style?.color || DEFAULT_DRAWING_COLOR;
   const opacity = drawingOpacity(drawing.style);
   const showDetails = Boolean(selected && interactive);
-  const readout = riskPositionReadout(drawing, riskMetrics);
+  const chartOnly=isChartOnlyRisk(drawing);
+  const exactRatio=chartOnly?exactRiskRatio(drawing):null;
+  const readout = chartOnly?null:riskPositionReadout(drawing, riskMetrics);
   const entryPrice = formatInstrumentPrice(drawing.a?.price, instrument);
   const targetPrice = formatInstrumentPrice(drawing.riskTarget?.price, instrument);
   const stopPrice = formatInstrumentPrice(drawing.b?.price, instrument);
@@ -85,14 +88,14 @@ export default function RiskPositionDrawing({
   const borderStop = `rgba(229,75,97,${outlineStrength})`;
   const entryStroke = entryColor === DEFAULT_DRAWING_COLOR
     ? theme === 'light' ? ENTRY_LIGHT : ENTRY_DARK : entryColor;
-  const entryDetails = readout?.centerText || 'Risk sizing not available';
+  const entryDetails = chartOnly ? 'R:R '+(exactRatio?.text??'—')+' · Chart only' : readout?.centerText || 'Risk sizing not available';
   const selectedSummary = readout && !readout.ready ? `${entryDetails} · Check setup` : entryDetails;
   // Keep the one-line summary near entry, not a large panel obscuring the stop zone.
   const summaryY = isLong ? entryY + 8 : entryY - 29;
 
   return (
     <g data-testid="risk-position-drawing" data-position-side={isLong ? 'long' : 'short'}
-      data-selected={showDetails ? 'true' : 'false'}>
+      data-selected={showDetails ? 'true' : 'false'} data-ai-risk-ratio={chartOnly?(exactRatio?.text??'invalid'):undefined}>
       <rect data-testid="risk-reward-zone" x={left} y={rewardTop} width={width} height={rewardHeight}
         fill={theme === 'light' ? 'rgba(8,153,129,0.14)' : 'rgba(8,153,129,0.16)'}
         stroke={borderTarget} strokeWidth={showDetails ? 1 : .75}
@@ -105,7 +108,14 @@ export default function RiskPositionDrawing({
         stroke={entryStroke} strokeOpacity={opacity} strokeWidth={drawingStrokeWidth(drawing.style)}
         vectorEffect="non-scaling-stroke" {...common}/>
       {/* These labels describe hypothetical levels, never real open P&L. */}
-      {showDetails ? (
+      {chartOnly ? (
+        <>
+          <PositionLabel text={'TP '+targetPrice} centerX={centerX} y={longTarget} chartSize={size} tone="target" theme={theme} testId="position-target-label"/>
+          <PositionLabel text={'SL '+stopPrice} centerX={centerX} y={longStop} chartSize={size} tone="stop" theme={theme} testId="position-stop-label"/>
+          <PositionLabel text={entryDetails} centerX={centerX} y={summaryY} chartSize={size} tone="neutral" theme={theme} fontSize={9.5} testId="position-risk-summary"/>
+          <PositionLabel text={'Entry '+entryPrice} centerX={priceX} y={entryY-11} chartSize={size} tone="neutral" theme={theme} fontSize={9} testId="position-entry-label"/>
+        </>
+      ) : showDetails ? (
         <>
           <PositionLabel text={targetText} centerX={centerX} y={longTarget}
             chartSize={size} tone="target" theme={theme} testId="position-target-label"/>
