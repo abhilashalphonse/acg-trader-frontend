@@ -6,7 +6,9 @@ export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now
   const received = Number(quote?.receivedAtMs);
   const maxAge = Number(maxQuoteAgeMs);
   const ageMs = nowMs - received;
-  return quote?.isStale !== true && quote?.sessionOpen !== false
+  // Quote liveness is independent of whether the market session is open.
+  // Execution permissions remain authoritative in the backend.
+  return quote?.isStale !== true
     && /twelve-data/i.test(String(quote?.source || ''))
     && Number.isFinite(bid) && Number.isFinite(ask) && bid > 0 && ask >= bid
     && Number.isFinite(received) && received > 0
