@@ -46,6 +46,20 @@ test('stale, unavailable and crossed quotes stay disabled without relying on bac
   assert.equal(positionCloseAvailability(market({ bid: 1.1, ask: 1.09 })).code, 'QUOTE_UNAVAILABLE');
 });
 
+test('feed interruptions retain diagnostic codes but use neutral customer copy and recover on fresh quotes', () => {
+  const account = { id: 'account-1', status: 'ACTIVE', tradingEnabled: true, valuationStatus: 'LIVE', riskProcessingState: 'RESOLVED', marginStopOutState: 'NONE' };
+  const args = { account, connectionStatus: 'ready', commandState: {} };
+  for (const overrides of [{ isStale: true }, { marketState: 'DISCONNECTED' }, { marketState: 'SUBSCRIPTION_ERROR' }, { marketState: 'UNAVAILABLE' }, { bid: null }, { ask: 0.9 }]) {
+    for (const result of [positionCloseAvailability(market(overrides)), exposureAvailability({ ...args, market: market(overrides) })]) {
+      assert.equal(result.allowed, false);
+      assert.equal(result.reason, 'Trading temporarily unavailable');
+      assert.notEqual(result.code, 'READY');
+    }
+  }
+  assert.equal(exposureAvailability({ ...args, market: market() }).allowed, true);
+  assert.equal(positionCloseAvailability(market()).allowed, true);
+});
+
 test('market lookup resolves the position symbol instead of using the active chart symbol', () => {
   const markets = [market(), market({ symbol: 'XAUUSD', bid: 4300, ask: 4301 })];
   assert.equal(marketForSymbol(markets, 'xauusd')?.symbol, 'XAUUSD');

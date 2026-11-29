@@ -555,8 +555,7 @@ export default function DesktopOrderTicket({
   if (marketClosed) warning = 'Market closed · trading resumes when the session opens.';
   else if (!exposureAllowed) warning = exposureBlockReason;
   else if (!executableQuote) {
-    if (market?.isStale) warning = 'Quote is stale. Execution is disabled.';
-    else warning = 'Waiting for an executable quote.';
+    warning = 'Trading temporarily unavailable';
   } else if (executionPlan && !planValidation.valid && !tradePlan?.desktopPendingDraft) warning = planValidation.message;
   else if (activeSizingMode === 'risk' && !riskSupported) warning = 'Risk sizing is unavailable for this instrument/account currency.';
   else if (activeSizingMode === 'risk' && hasStopLoss && executionSizing?.blockReason === 'MAX_VOLUME') warning = `Selected risk ${money(riskAmount, currency)} requires ${Number(executionSizing?.riskSizing?.requestedRaw).toFixed(2)} lots · instrument maximum ${Number(maxVolume).toFixed(2)}. Reduce risk or adjust SL.`;

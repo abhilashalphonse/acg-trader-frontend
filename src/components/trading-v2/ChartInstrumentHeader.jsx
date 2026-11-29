@@ -93,8 +93,6 @@ export default function ChartInstrumentHeader({
     : isClosed
       ? (light ? 'bg-[#ECEEF0] text-[#747C86]' : 'bg-[#2D3035] text-[#A3ABB4]')
       : (light ? 'bg-[#F0F1F2] text-[#818A94]' : 'bg-[#272B30] text-[#96A3AD]');
-  const quoteNote = instrument?.isStale === true ? 'Quotes stale'
-    : instrument?.marketDataAvailable === false ? 'Quotes unavailable' : null;
 
   return <>
     <div data-testid="chart-symbol-row" data-acg-chart-instrument-header
@@ -182,7 +180,6 @@ export default function ChartInstrumentHeader({
             <span>Session timezone</span><span className="text-right text-[#D2DCE5]">{session.timeZone}</span>
           </div>
         </div>
-        {quoteNote && <p className="mt-3 border-t border-white/10 pt-2 text-[10px] text-[#E5B477]">{quoteNote}. Trading hours do not confirm quote availability.</p>}
         <p className="mt-3 text-[9px] leading-[15px] text-[#778796]">
           Published session schedule; holidays, broker restrictions and live quote availability may differ.
         </p>

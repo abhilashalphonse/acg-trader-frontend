@@ -12,24 +12,24 @@ export function isMarketSessionClosed(market) {
 
 export function positionCloseAvailability(market) {
   if (!market?.symbol) {
-    return { allowed: false, code: 'MARKET_STATUS_UNAVAILABLE', reason: 'Market status is unavailable.' };
+    return { allowed: false, code: 'MARKET_STATUS_UNAVAILABLE', reason: 'Trading temporarily unavailable' };
   }
   if (isMarketSessionClosed(market)) {
     return { allowed: false, code: 'MARKET_CLOSED', reason: 'Market closed · closing resumes when the session opens.' };
   }
   if (market?.isStale === true) {
-    return { allowed: false, code: 'QUOTE_STALE', reason: 'Waiting for a live executable quote.' };
+    return { allowed: false, code: 'QUOTE_STALE', reason: 'Trading temporarily unavailable' };
   }
 
   const state = String(market?.marketState || '').toUpperCase();
   if (['WAITING', 'STALE', 'DISCONNECTED', 'ERROR', 'DISABLED', 'UNAVAILABLE', 'SUBSCRIPTION_ERROR'].includes(state)) {
-    return { allowed: false, code: 'MARKET_DATA_UNAVAILABLE', reason: 'Waiting for executable market data.' };
+    return { allowed: false, code: 'MARKET_DATA_UNAVAILABLE', reason: 'Trading temporarily unavailable' };
   }
 
   const bid = Number(market?.bid);
   const ask = Number(market?.ask);
   if (!Number.isFinite(bid) || bid <= 0 || !Number.isFinite(ask) || ask <= 0 || ask < bid) {
-    return { allowed: false, code: 'QUOTE_UNAVAILABLE', reason: 'Waiting for executable bid/ask.' };
+    return { allowed: false, code: 'QUOTE_UNAVAILABLE', reason: 'Trading temporarily unavailable' };
   }
 
   return { allowed: true, code: 'READY', reason: '' };

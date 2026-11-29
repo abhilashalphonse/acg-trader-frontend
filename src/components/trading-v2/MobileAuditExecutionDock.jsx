@@ -214,7 +214,8 @@ export default function MobileAuditExecutionDock({
       <button type="button" disabled={commandPending} onClick={() => onTradePlanChange({stage:'planning'})} className="w-[58px] rounded-[6px] border border-white/10 text-[12px]">Back</button>
       <button type="button" disabled={!canSubmit} onClick={submit} aria-label={`Confirm ${direction} order`} className={`w-[108px] rounded-[6px] text-[12px] font-semibold text-white disabled:opacity-40 ${direction==='sell'?'bg-[#c83242]':'bg-[#195be1]'}`}>{commandPending?'Submitting…':'Place order'}</button>
     </div>
-    {!canReview && <span role="status" className="absolute bottom-full left-0 w-full bg-[#101114] px-2 text-[10px] text-[#f27883]">{localError || preview?.message || planCheck?.message || exposureBlockReason}</span>}
+    {!canReview && exposureBlockReason === 'Trading temporarily unavailable' && <span role="status" className="text-[10px] text-[#b7bec6]">Trading temporarily unavailable</span>}
+    {!canReview && exposureBlockReason !== 'Trading temporarily unavailable' && <span role="status" className="absolute bottom-full left-0 w-full bg-[#101114] px-2 text-[10px] text-[#f27883]">{localError || preview?.message || planCheck?.message || exposureBlockReason}</span>}
   </section>;
   return (
     <section ref={dockRef} data-acg-mobile-audit-dock className="relative z-50 mx-[6px] shrink-0 rounded-[8px] border border-white/[0.10] bg-[#101114] p-[8px] text-[#eeeef0]">
