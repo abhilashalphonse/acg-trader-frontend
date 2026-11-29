@@ -1,3 +1,5 @@
+import {swingRangeDrawingCandidates} from './localSwingRange.js';
+import {isSwingRangeCommand} from './swingRangeCommands.js';
 import {classicalDrawingCandidates} from './localClassicalDrawings.js';
 import {isClassicalDrawingCommand} from './classicalDrawingCommands.js';
 import {marketStructureAnnotations} from './localMarketStructure.js';
@@ -13,6 +15,7 @@ const valid=b=>b&&b.complete!==false&&b.synthetic!==true&&time(b.time)&&[b.open,
 const consecutive=(a,b,step)=>valid(a)&&valid(b)&&b.time-a.time===step;
 export function chartDrawingCandidates({candles,step,command,isVisible=()=>true}={}){
  if(!Array.isArray(candles)||candles.length>512||!Number.isSafeInteger(step)||step<=0)return null;
+ if(isSwingRangeCommand(command))return swingRangeDrawingCandidates({candles,step,command,isVisible});
  if(isClassicalDrawingCommand(command))return classicalDrawingCandidates({candles,step,command,isVisible});
  if(isMarketStructureCommand(command)){
   const seen=new Set(),out=[];
