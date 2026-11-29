@@ -345,6 +345,10 @@ function DrawingShape({
   }
 
   if (drawing.type === 'fibonacci') {
+    // AI retracements keep chronological native anchors but 0% is the
+    // completed swing endpoint, 100% the swing origin. Manual Fib behavior
+    // and persisted drawings are unchanged.
+    const retracement=drawing.createdBy==='ai'&&drawing.aiKind==='FIBONACCI';
     const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
     const left = Math.min(a.x, b.x);
     const right = Math.max(a.x, b.x);
@@ -352,9 +356,12 @@ function DrawingShape({
     return (
       <g>
         {levels.map(level => {
-          const y = a.y + (b.y - a.y) * level;
+          const fraction=retracement?1-level:level;
+          const price=Number(drawing.a?.price)+(Number(drawing.b?.price)-Number(drawing.a?.price))*fraction;
+          const projected=retracement?resolvePoint({time:drawing.a.time,price}):null;
+          const y=projected?.y??(a.y+(b.y-a.y)*fraction);
           return (
-            <g key={level}>
+            <g key={level} data-ai-fibonacci-level={retracement?level:undefined} data-ai-fibonacci-price={retracement?price:undefined}>
               <line
                 x1={left}
                 y1={y}
@@ -368,7 +375,7 @@ function DrawingShape({
                 {...common}
               />
               <text x={left + 5} y={y - 4} fill="#b9c7d7" fontSize="11" className="pointer-events-none">
-                {Math.round(level * 1000) / 10}% · {formatInstrumentPrice(Number(drawing.a?.price) + (Number(drawing.b?.price) - Number(drawing.a?.price)) * level, instrument)}
+                {Math.round(level * 1000) / 10}% · {formatInstrumentPrice(price, instrument)}
               </text>
             </g>
           );
