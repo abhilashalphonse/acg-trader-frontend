@@ -62,6 +62,8 @@
 .acg-auth-footer{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:0 42px 25px;display:flex;align-items:center;justify-content:space-between;gap:22px;color:#7f828a;font-size:11px;line-height:1.6}
 .acg-auth-fineprint{font-size:11px;line-height:1.6;color:#858995}
 .acg-auth-panel-form-note{color:#878b95;font-size:11px;line-height:1.6;margin:0 0 2px}
+.acg-auth-security{font-size:11px;line-height:1.65;color:#8d929c;margin:24px 0 0;padding-top:18px;border-top:1px solid #2b2d34}
+.acg-auth-security a{color:#e0e3e9;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:1050px){
  .acg-auth-layout{grid-template-columns:minmax(0,1fr) minmax(335px,425px);gap:40px}
  .acg-auth-story h1{font-size:clamp(47px,6.7vw,72px)}
