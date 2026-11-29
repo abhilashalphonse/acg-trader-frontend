@@ -38,7 +38,11 @@ function appearanceCommand(q){
 export function drawingEditCommand(question){
  if(typeof question!=='string')return null;
  const q=question.trim().replace(/\s+/g,' ').replace(/^(change|set|make|hide|show|clear) that (drawing|rectangle|trendline)\b/i,'$1 selected $2');
- let m=/^(extend|shorten) (?:the )?(selected )?(?:ai )?(?:fvg|fair value gap) by ([1-9][0-9]?) candles?[.!]?$/i.exec(q);
+ let m=/^(extend|shorten) (?:the )?(?:selected |that )(?:ai )?trendline by ([1-9][0-9]?) candles?[.!]?$/i.exec(q);
+ if(m)return Object.freeze({kind:m[1].toUpperCase(),target:'selected:trendline',selected:true,bars:Number(m[2])});
+ m=/^extend (?:the )?(?:selected |that )(?:ai )?trendline to (?:the )?latest closed candle[.!]?$/i.exec(q);
+ if(m)return Object.freeze({kind:'EXTEND_TO_CLOSE',target:'selected:trendline',selected:true});
+ m=/^(extend|shorten) (?:the )?(selected )?(?:ai )?(?:fvg|fair value gap) by ([1-9][0-9]?) candles?[.!]?$/i.exec(q);
  if(m)return Object.freeze({kind:m[1].toUpperCase(),target:'rectangle',selected:!!m[2],bars:Number(m[3])});
  m=/^extend (?:the )?(selected )?(?:ai )?(?:fvg|fair value gap) to (?:the )?latest closed candle[.!]?$/i.exec(q);
  if(m)return Object.freeze({kind:'EXTEND_TO_CLOSE',target:'rectangle',selected:!!m[1]});
@@ -77,7 +81,11 @@ export function planDrawingEdit({question,workspace,snapshot,selection,latestClo
   const close=latestClosedAtMs/1000,fromTime=current.a.time,prior=current.b.time;
   const toTime=command.kind==='EXTEND_TO_CLOSE'?Math.max(prior,close):prior+(command.kind==='EXTEND'?1:-1)*command.bars*steps[frame];
   if(toTime<=fromTime||toTime>close)return fail('OUT_OF_RANGE');
-  geometry={type:'rectangle',fromTime,toTime,lower:current.b.price,upper:current.a.price};
+  if(command.target==='selected:trendline'){
+   if(annotationKind(current)!=='TRENDLINE'||!Number.isSafeInteger(prior)||prior<=fromTime)return fail('PROTECTED_TARGET');
+   const endPrice=current.a.price+(current.b.price-current.a.price)*(toTime-fromTime)/(prior-fromTime);
+   geometry={type:'trendline',a:{...current.a},b:{time:toTime,price:endPrice}};
+  }else geometry={type:'rectangle',fromTime,toTime,lower:current.b.price,upper:current.a.price};
  }
  const plan=prepareChartDrawingPlan({workspace,actions:[geometry],now});
  if(!plan||plan.drawingRevision!==snapshot.revision||plan.actions[0].a.time*1000>latestClosedAtMs||plan.actions[0].b.time*1000>latestClosedAtMs)return fail('DENIED');

@@ -16,6 +16,7 @@ on:
       - 'tests/ui/ai-native-swing-range.mjs'
       - 'tests/ui/ai-native-risk-position.mjs'
       - 'tests/ui/ai-native-compound-drawing.mjs'
+      - 'tests/ui/ai-native-confirmed-mutations.mjs'
       - 'src/utils/chartOnlyRisk.js'
       - 'src/components/trading-v2/RiskPositionDrawing.jsx'
       - 'src/components/trading-v2/v4/V4DrawingEditor.jsx'
@@ -52,6 +53,7 @@ jobs:
       - run: node tests/ui/ai-native-swing-range.mjs
       - run: node tests/ui/ai-native-risk-position.mjs
       - run: node tests/ui/ai-native-compound-drawing.mjs
+      - run: node tests/ui/ai-native-confirmed-mutations.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

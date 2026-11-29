@@ -372,3 +372,53 @@ test('premium discount and equilibrium are one verified native batch; FVG edits 
  assert.deepEqual(f.e.undoLastBatch(),{state:'UNDONE',count:3});
  assert.deepEqual(getDrawingSnapshot(symbol).present,before.present);
 });
+
+
+test('bulk semantic deletion confirms an exact bounded set, preserves manual objects and undoes atomically',async()=>{
+ const f=fixture('BULK8C6B'),symbol=f.request.workspace.symbol,t=closed/1000;
+ const shape=(fromTime,toTime,lower,upper)=>({type:'rectangle',kind:'ORDER_BLOCK',fromTime,toTime,lower,upper});
+ f.receipt.actions[0].geometry=shape(t-600,t-300,90,95);
+ f.receipt.actions[1].geometry=shape(t-300,t,100,105);
+ commitDrawings(symbol,[{id:'manual',type:'rectangle',a:{time:t-600,price:110},b:{time:t,price:100},aiKind:'ORDER_BLOCK'}]);
+ f.request.drawingRevision=getDrawingSnapshot(symbol).revision;
+ assert.equal((await f.e.execute(f)).state,'VERIFIED');
+ const before=getDrawingSnapshot(symbol),request={...f.request,drawingRevision:before.revision};
+ const question='Remove all AI-created order blocks';
+ const preview=f.e.previewDeletion({question,selection:null});
+ assert.equal(preview.state,'CONFIRM_REQUIRED');assert.equal(preview.count,2);
+ assert.deepEqual(preview.items.map(x=>x.id),before.present.slice(1).map(d=>d.id));
+ assert.equal(getDrawingSnapshot(symbol),before);
+ assert.equal((await f.e.confirmDeletion({request,preview,selection:null,readSelection:()=>null})).state,'DELETED');
+ assert.deepEqual(getDrawingSnapshot(symbol).present,[before.present[0]]);
+ assert.equal(getDrawingSnapshot(symbol).revision,before.revision+1);
+ assert.deepEqual(f.e.undoLastBatch(),{state:'UNDONE',count:2});
+ assert.deepEqual(getDrawingSnapshot(symbol).present,before.present);
+});
+test('bulk request refuses all targets if a matching AI drawing becomes protected',async()=>{
+ const f=fixture('BULK8C6BPROTECT'),symbol=f.request.workspace.symbol;
+ assert.equal((await f.e.execute(f)).state,'VERIFIED');
+ const before=getDrawingSnapshot(symbol),request={...f.request,drawingRevision:before.revision};
+ const question='Delete all AI-created drawings';
+ const preview=f.e.previewDeletion({question,selection:null});
+ assert.equal(preview.count,2);
+ patchDrawing(symbol,before.present[1].id,{locked:true});
+ const changed=getDrawingSnapshot(symbol);
+ assert.equal((await f.e.confirmDeletion({request,preview,selection:null,readSelection:()=>null})).state,'STALE');
+ assert.equal(f.e.previewDeletion({question,selection:null}).state,'PROTECTED_TARGET');
+ assert.equal(getDrawingSnapshot(symbol),changed);
+});
+test('selected verified trendline extends along its own slope and never guesses a selection',async()=>{
+ const f=fixture('TREND8C6B'),symbol=f.request.workspace.symbol,t=closed/1000;
+ f.receipt.actions[0].geometry={type:'trendline',kind:'TRENDLINE',a:{time:t-900,price:90},b:{time:t-600,price:95}};
+ assert.equal((await f.e.execute(f)).state,'VERIFIED');
+ const before=getDrawingSnapshot(symbol),request={...f.request,drawingRevision:before.revision},selection={symbol,chartInstanceId:f.request.workspace.chartInstanceId,selectedId:before.present[0].id};
+ const question='Extend that trendline by 2 candles';
+ assert.equal((await f.e.edit({request,question,selection:null,readSelection:()=>null})).state,'NO_TARGET');
+ assert.equal((await f.e.edit({request,question,selection,readSelection:()=>selection})).state,'EDITED');
+ const after=getDrawingSnapshot(symbol);
+ assert.deepEqual(after.present[0].a,before.present[0].a);
+ assert.deepEqual(after.present[0].b,{time:t,price:105});
+ assert.deepEqual(after.present[1],before.present[1]);
+ assert.deepEqual(f.e.undoLastBatch(),{state:'UNDONE',count:1});
+ assert.deepEqual(getDrawingSnapshot(symbol).present,before.present);
+});
