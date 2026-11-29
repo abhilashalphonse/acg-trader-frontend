@@ -76,3 +76,20 @@ test('paired channel receipt has stable identities, no partial visibility and no
  const controller=new AbortController();controller.abort();
  assert.equal(await buildLocalDrawingReceipt({...config,signal:controller.signal}),null);
 });
+
+test('rounded EURUSD fixture preserves rank, exact anchors and visible-only fallback',()=>{
+ const scale=v=>Number((1.1173+(v-110)*.0001).toFixed(5));
+ const scaled=rising.map(b=>({...b,open:scale(b.open),high:scale(b.high),low:scale(b.low),close:scale(b.close)}));
+ const prefix=Array.from({length:90},(_,i)=>({...scaled[0],time:t(i-90)}));
+ const history=[...prefix,...scaled];
+ const full=detect('ASCENDING_TRENDLINE',history);
+ assert.equal(full.length,1);
+ assert.deepEqual(anchors(full[0]),[t(1),scale(101),t(13),scale(113)]);
+ const cropped=detect('ASCENDING_TRENDLINE',history,g=>g.a.time>=t(5));
+ assert.deepEqual(anchors(cropped[0]),[t(5),scale(105),t(13),scale(113)]);
+ const pair=detect('ASCENDING_CHANNEL',history);
+ assert.equal(pair.length,2);
+ assert.deepEqual(pair.map(g=>[g.a.time,g.b.time]),[[t(1),t(13)],[t(1),t(13)]]);
+ assert.ok(Math.abs(pair[0].a.price-scale(101))<1e-10);
+ assert.ok(Math.abs(pair[1].a.price-scale(109))<1e-10);
+});
