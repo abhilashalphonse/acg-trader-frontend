@@ -243,7 +243,7 @@ export default function ExecutionPanel({
       : riskConstraint?.blockReason === 'MIN_VOLUME'
         ? `Minimum ${Number(market?.minVolume || 0).toFixed(2)} lots exceeds the selected risk`
         : null;
-  const marketHint = !exposureAllowed ? exposureBlockReason : !riskModeSupported ? 'Risk % sizing requires the instrument P&L currency to match the account currency' : riskConstraintHint || (!planValidation.valid ? planValidation.message : !planProtection.valid ? planProtection.message : (market?.sessionOpen === false ? 'Market closed · trading resumes when the session opens' : market?.isStale ? 'Quote stale' : !executableQuote ? 'Waiting for quote' : orderType === 'market' ? (sizingMode === 'risk' ? 'Tap Buy/Sell' : accountCapabilities.manualLotWithoutStopLoss ? `${spreadPips?.toFixed(1) ?? '—'} pips · SL optional` : `${spreadPips?.toFixed(1) ?? '—'} pips · SL required`) : 'Tap side to place on chart'));
+  const marketHint = !exposureAllowed ? exposureBlockReason : !riskModeSupported ? 'Risk % sizing requires the instrument P&L currency to match the account currency' : riskConstraintHint || (!planValidation.valid ? planValidation.message : !planProtection.valid ? planProtection.message : (market?.sessionOpen === false ? 'Market closed · trading resumes when the session opens' : !executableQuote ? 'Trading temporarily unavailable' : orderType === 'market' ? (sizingMode === 'risk' ? 'Tap Buy/Sell' : accountCapabilities.manualLotWithoutStopLoss ? `${spreadPips?.toFixed(1) ?? '—'} pips · SL optional` : `${spreadPips?.toFixed(1) ?? '—'} pips · SL required`) : 'Tap side to place on chart'));
 
   const protectionTargetSymbol = String(positionProtectionDraft?.symbol || selectedPosition?.symbol || market?.symbol || '').toUpperCase();
   const protectionTargetSide = String(positionProtectionDraft?.side || selectedPosition?.side || '').toUpperCase();
@@ -547,7 +547,7 @@ export default function ExecutionPanel({
           <span className="truncate text-right">R:R <b className="ml-1 font-mono font-semibold tabular-nums text-[#f0f0f2]">1:{Number.isFinite(metrics?.rr) ? metrics.rr.toFixed(2) : '—'}</b></span>
         </div>
 
-        {invalidHint && (
+        {invalidHint && invalidHint !== 'Trading temporarily unavailable' && (
           <div className="border-t border-white/[0.05] bg-[#100b0c] px-2.5 py-1.5 text-center text-[8px] font-semibold leading-3.5 text-[#ff7882]" role="status">
             {invalidHint}
           </div>

@@ -174,11 +174,11 @@ function statusFor(item) {
   if (item?.sessionOpen === false || state === 'CLOSED') {
     return { label: 'CLOSED', tone: 'text-[#75889a]' };
   }
-  if (['ERROR','SUBSCRIPTION_ERROR','DISCONNECTED','DISABLED','UNAVAILABLE'].includes(state)) {
-    return { label: 'QUOTE UNAVAILABLE', tone: 'text-[#FF6F7A]' };
+  if (['ERROR','SUBSCRIPTION_ERROR','DISCONNECTED','DISABLED','UNAVAILABLE','WAITING','STALE'].includes(state)) {
+    return { label: '—', tone: 'text-[#75889a]' };
   }
-  if (!lastReady(item)) return { label: 'REFRESHING', tone: 'text-[#6f8599]' };
-  if (item?.isStale) return { label: 'STALE', tone: 'text-[#E7BD58]' };
+  if (!lastReady(item)) return { label: '—', tone: 'text-[#75889a]' };
+  if (item?.isStale) return { label: 'Last price', tone: 'text-[#75889a]' };
   return { label: 'LIVE', tone: 'text-[#42D7A1]' };
 }
 
