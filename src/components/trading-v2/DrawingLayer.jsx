@@ -257,6 +257,7 @@ function DrawingShape({
       <g>
         <line x1={a.x} y1="0" x2={a.x} y2={size.height} stroke="transparent" strokeWidth="16" {...common} />
         <line x1={a.x} y1="0" x2={a.x} y2={size.height} {...lineStyle(drawing)} className="pointer-events-none" />
+        <DrawingAnnotationLabel drawing={drawing} x={a.x+4} y={18} size={size} chartTheme={chartTheme}/>
         {interactive && selected && !effectiveLocked && <Handle point={a} onPointerDown={event => onStartHandle(event, drawing.id, 'a')} />}
       </g>
     );
@@ -267,6 +268,7 @@ function DrawingShape({
       <g>
         <line x1={a.x} y1={a.y} x2={size.width} y2={a.y} stroke="transparent" strokeWidth="16" {...common} />
         <line x1={a.x} y1={a.y} x2={size.width} y2={a.y} {...lineStyle(drawing)} className="pointer-events-none" />
+        <DrawingAnnotationLabel drawing={drawing} x={a.x+4} y={a.y} size={size} chartTheme={chartTheme}/>
         {interactive && selected && !effectiveLocked && <Handle point={a} onPointerDown={event => onStartHandle(event, drawing.id, 'a')} />}
       </g>
     );
@@ -278,6 +280,7 @@ function DrawingShape({
       <g>
         <line x1={segment.start.x} y1={segment.start.y} x2={segment.end.x} y2={segment.end.y} stroke="transparent" strokeWidth="16" {...common} />
         <line x1={segment.start.x} y1={segment.start.y} x2={segment.end.x} y2={segment.end.y} {...lineStyle(drawing)} className="pointer-events-none" />
+        <DrawingAnnotationLabel drawing={drawing} x={a.x+4} y={a.y} size={size} chartTheme={chartTheme}/>
         {interactive && selected && !effectiveLocked && (
           <>
             <Handle point={a} onPointerDown={event => onStartHandle(event, drawing.id, 'a')} />
@@ -404,6 +407,7 @@ function DrawingShape({
     <g>
       <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="transparent" strokeWidth="16" {...common} />
       <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} {...lineStyle(drawing)} className="pointer-events-none" />
+      <DrawingAnnotationLabel drawing={drawing} x={(a.x+b.x)/2} y={(a.y+b.y)/2} size={size} chartTheme={chartTheme}/>
       {interactive && selected && !effectiveLocked && (
         <>
           <Handle point={a} onPointerDown={event => onStartHandle(event, drawing.id, 'a')} />
