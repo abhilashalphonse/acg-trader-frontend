@@ -98,8 +98,8 @@ test('the supporting films stay licensed-account aware and have no extra playbac
   assert.ok(html.includes('id="acg-market-movers-film"'));
   assert.ok(html.includes('src="/media/market-movers.mp4"'));
   assert.ok(html.includes('href="#market-intro">Explore markets'));
-  assert.ok(html.includes('class="terminal-story-cta" href="/terminal?acg_login=1"'));
-  assert.ok(html.includes('class="mobile-story-cta" href="/terminal?acg_login=1"'));
+  assert.ok(html.includes('class="terminal-story-cta" href="/?acg_auth=signup"'));
+  assert.ok(html.includes('class="mobile-story-cta" href="/?acg_auth=signup"'));
   assert.ok(!html.includes('id="trading"') && !html.includes('id="markets"'));
   assert.ok(!html.includes('href="#trading"') && !html.includes('href="#markets"'));
   assert.ok(!html.includes('From analysis<br/>to execution.') && !html.includes('Follow the markets<br/>you trade.'));
