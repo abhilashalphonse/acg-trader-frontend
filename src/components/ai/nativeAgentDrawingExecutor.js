@@ -4,6 +4,7 @@
 // No network, trading API, synthetic pointer events or approval dialogs.
 import {getDrawingSnapshot,commitDrawings,normalizeDrawing,undoDrawings} from '../../utils/drawingStore.js';
 import {canonicalDrawingTimeframe} from '../../utils/drawingTools.js';
+import {annotationAnchors} from './chartDrawingGeometry.js';
 import {prepareChartDrawingPlan} from './chartDrawingPlan.js';
 import {registerVerifiedDrawings,drawingOwnership,drawingOwnershipEpoch} from './chartDrawingInventory.js';
 import {resolveDrawingDeletion} from './chartDrawingDelete.js';
@@ -37,15 +38,16 @@ export function createNativeAgentDrawingExecutor({workspace,coordinateApi,cursor
   return current?.enabled===true&&same(current.workspace,chart)&&current.chartContextVersion===request.chartContextVersion&&current.latestClosedAtMs===request.latestClosedAtMs&&(!checkRevision||getDrawingSnapshot(chart.symbol).revision===request.drawingRevision);
  }
  function points(action){
-  const size=coordinateApi.plotSize(),a=coordinateApi.toScreen(action.a),b=coordinateApi.toScreen(action.b);
-  if(!Number.isFinite(size?.width)||!Number.isFinite(size?.height)||size.width<=0||size.height<=0||!a||!b)return null;
-  const inPlot=p=>Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=size.width&&p.y>=0&&p.y<=size.height;
+  const size=coordinateApi.plotSize(),anchors=annotationAnchors(action);
+  if(!anchors||!Number.isFinite(size?.width)||!Number.isFinite(size?.height)||size.width<=0||size.height<=0)return null;
+  const p=anchors.map(anchor=>coordinateApi.toScreen(anchor));
+  const inPlot=v=>v&&Number.isFinite(v.x)&&Number.isFinite(v.y)&&v.x>=0&&v.x<=size.width&&v.y>=0&&v.y<=size.height;
   if(action.type==='hline'){
-   if(!Number.isFinite(a.x)||!Number.isFinite(a.y)||a.y<0||a.y>size.height)return null;
+   const a=p[0];
+   if(!a||!Number.isFinite(a.x)||!Number.isFinite(a.y)||a.y<0||a.y>size.height)return null;
    return [{x:Math.max(0,Math.min(a.x,size.width)),y:a.y}];
   }
-  if(!inPlot(a)||!inPlot(b))return null;
-  return [a,b];
+  return p.every(inPlot)?p:null;
  }
  async function execute({request,receipt,signal}={}){
   cancelDeletion();
@@ -67,7 +69,7 @@ export function createNativeAgentDrawingExecutor({workspace,coordinateApi,cursor
   if(applied.size>=128||!executeCheck(request,receipt,signal))return result('DENIED');
   const plan=prepareChartDrawingPlan({workspace:chart,actions:receipt.actions.map(a=>a.geometry),now:now()});
   if(!plan||plan.drawingRevision!==request.drawingRevision)return result('DENIED');
-  if(plan.actions.some(a=>a.a.time*1000>request.latestClosedAtMs||a.b.time*1000>request.latestClosedAtMs))return result('DENIED');
+  if(plan.actions.some(a=>annotationAnchors(a).some(p=>p.time*1000>request.latestClosedAtMs)))return result('DENIED');
   // Keep existing objects (including manually modified AI objects) untouched.
   // Updating them requires the explicit edit/provenance work of 8B.5.
   const before=getDrawingSnapshot(chart.symbol);
@@ -79,7 +81,7 @@ export function createNativeAgentDrawingExecutor({workspace,coordinateApi,cursor
     if(existing.createdBy!=='ai'||existing.sourceId!==source)return result('DENIED');
     continue;
    }
-   const drawing=normalizeDrawing({id:drawingId,type:a.type,a:{...a.a},b:{...a.b},text:'',locked:false,hidden:false,timeframeVisibility:canonicalDrawingTimeframe(chart.timeframe),createdBy:'ai',actionId:request.actionId,sourceId:source,sourceTimeframe:canonicalDrawingTimeframe(chart.timeframe)});
+   const drawing=normalizeDrawing({id:drawingId,type:a.type,a:{...a.a},b:{...a.b},...(a.riskTarget?{riskTarget:{...a.riskTarget}}:{}),...(a.aiKind?{aiKind:a.aiKind}:{}),...(a.style?{style:{...a.style}}:{}),text:a.text??'',locked:false,hidden:false,timeframeVisibility:canonicalDrawingTimeframe(chart.timeframe),createdBy:'ai',actionId:request.actionId,sourceId:source,sourceTimeframe:canonicalDrawingTimeframe(chart.timeframe)});
    additions.push(drawing);
   }
   if(!additions.length){applied.set(request.actionId,{key:batchKey,expiresAtMs:receipt.context.expiresAtMs,after:before});return result('NO_CHANGES',{count:0});}
