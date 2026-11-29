@@ -81,7 +81,7 @@ async function tradingRequest(request, method, path, token, data, symbols) {
   assert(typeof data?.clientOrderId === 'string' && data.clientOrderId.length > 0,
     'A stable clientOrderId is required for retryable trading commands');
   assert(Array.isArray(symbols) && symbols.length > 0, 'Require a symbol for quote recovery');
-  const label = method + ' ' + path.replace(/\\/[0-9a-f]{24}/ig, '/:id');
+  const label = method + ' ' + path.replace(/\/[0-9a-f]{24}/ig, '/:id');
   // The payload and clientOrderId remain byte-for-byte identical on every attempt.
   const result = await withStaleQuoteRecovery({
     label,
