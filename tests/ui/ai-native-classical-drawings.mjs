@@ -14,7 +14,10 @@ const browser=await chromium.launch({headless:true,channel:'chrome',args:['--no-
 await mkdir('artifacts',{recursive:true});
 try{
  for(const mobile of [false,true])for(const slope of [0,1]){
-  const rows=rowsFor(slope);
+  const pattern=rowsFor(slope),prefixLength=90;
+  // Match the normal populated chart history. A short 15-bar series can be
+  // fitted against the left edge and clip the earliest anchor after resize.
+  const rows=[...Array.from({length:prefixLength},()=>pattern[0]),...pattern];
   const page=await browser.newPage({viewport:mobile?{width:393,height:852}:{width:1440,height:900},isMobile:mobile,hasTouch:mobile,reducedMotion:'no-preference'});
   const errors=[],unexpected=[],byTimeframe=new Map();
   let revision=0,grants=0;
@@ -52,7 +55,9 @@ try{
   await input.waitFor();
   await page.locator('.acg-agent-cursor-surface').waitFor();
   await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/v1/market/candles')));
-  const shape=(kind,type,i,j,upper,lower,label)=>({kind,type,i,j,upper,lower,label});
+  // TradingChart schedules resize settling at 60/180/360 ms.
+  await page.waitForTimeout(450);
+  const shape=(kind,type,i,j,upper,lower,label)=>({kind,type,i:i+prefixLength,j:j+prefixLength,upper,lower,label});
   const cases=slope===0?[
    ['Draw support and resistance','Marked 2 support/resistance levels',[shape('SUPPORT','hline',1,1,100,100,'Support'),shape('RESISTANCE','hline',3,3,108,108,'Resistance')]],
    ['Draw horizontal channel','Marked 2 horizontal channel boundaries',[shape('CHANNEL','trendline',1,13,100,100,'Horizontal channel lower'),shape('CHANNEL','trendline',1,13,108,108,'Horizontal channel upper')]]
@@ -72,8 +77,8 @@ try{
    for(const [i,d] of stored.entries()){
     const e=expected[i];
     assert.equal(d.aiKind,e.kind);assert.equal(d.type,e.type);assert.equal(d.text,e.label);assert.equal(d.createdBy,'ai');
-    assert.equal(d.a.time,candles[e.i].time);assert.ok(Math.abs(d.a.price-scale(e.upper))<1e-10);
-    assert.equal(d.b.time,candles[e.j].time);assert.ok(Math.abs(d.b.price-scale(e.lower))<1e-10);
+    assert.equal(d.a.time,candles[e.i].time,question+' '+d.text+' start index '+candles.findIndex(b=>b.time===d.a.time));assert.ok(Math.abs(d.a.price-scale(e.upper))<1e-10);
+    assert.equal(d.b.time,candles[e.j].time,question+' '+d.text+' end index '+candles.findIndex(b=>b.time===d.b.time));assert.ok(Math.abs(d.b.price-scale(e.lower))<1e-10);
     const label=page.locator('[data-ai-drawing-label="'+d.id+'"]');
     await label.waitFor({state:'attached'});assert.equal(await label.textContent(),e.label);
    }
