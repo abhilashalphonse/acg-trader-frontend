@@ -1,4 +1,5 @@
 import React from 'react';
+import { exactRiskRatio, isChartOnlyRisk } from '../../../utils/chartOnlyRisk.js';
 import { Copy, EyeOff, Grip, Lock, LockOpen, MoreHorizontal, Settings2, Trash2, X } from 'lucide-react';
 import './V4DrawingEditor.css';
 import DrawingColorPicker from '../DrawingColorPicker.jsx';
@@ -19,6 +20,7 @@ const V4DrawingEditor = React.forwardRef(function V4DrawingEditor({
   const isRisk = drawing.type === 'long-position' || drawing.type === 'short-position';
   const width = drawingStrokeWidth(drawing.style);
   const rr = Number(metrics?.riskReward);
+  const chartOnly=isChartOnlyRisk(drawing);
   return (
     <div ref={ref} data-v4-floating-drawing-editor className="acg-v4-floating-drawing-editor pointer-events-auto absolute z-30" style={style}>
       <button type="button" className="acg-v4-editor-grip" title="Move drawing toolbar"
@@ -31,10 +33,10 @@ const V4DrawingEditor = React.forwardRef(function V4DrawingEditor({
         opacity={drawing.style?.opacity ?? 1} onChange={onAppearance}/>
       {isRisk ? (
         <>
-          <span className="acg-v4-editor-rr">RR {Number.isFinite(rr) ? rr.toFixed(2) : '—'}</span>
-          <button type="button" className="acg-v4-editor-create" disabled={!metrics?.canCreateOrder}
+          <span className="acg-v4-editor-rr">RR {chartOnly ? (exactRiskRatio(drawing)?.text ?? '—') : Number.isFinite(rr) ? rr.toFixed(2) : '—'}</span>
+          {!chartOnly&&<button type="button" className="acg-v4-editor-create" disabled={!metrics?.canCreateOrder}
             title={metrics?.canCreateOrder ? 'Load this risk setup into the order planner' : (metrics?.message || 'Risk setup cannot create an order')}
-            onClick={onCreateOrder}>Create order</button>
+            onClick={onCreateOrder}>Create order</button>}
         </>
       ) : (
         <>

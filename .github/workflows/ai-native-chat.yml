@@ -14,6 +14,10 @@ on:
       - 'tests/ui/ai-native-market-structure.mjs'
       - 'tests/ui/ai-native-classical-drawings.mjs'
       - 'tests/ui/ai-native-swing-range.mjs'
+      - 'tests/ui/ai-native-risk-position.mjs'
+      - 'src/utils/chartOnlyRisk.js'
+      - 'src/components/trading-v2/RiskPositionDrawing.jsx'
+      - 'src/components/trading-v2/v4/V4DrawingEditor.jsx'
       - 'src/components/trading-v2/DrawingLayer.jsx'
       - 'src/v4PositionsAuditMain.jsx'
       - '.github/workflows/ai-native-chat.yml'
@@ -45,6 +49,7 @@ jobs:
       - run: node tests/ui/ai-native-market-structure.mjs
       - run: node tests/ui/ai-native-classical-drawings.mjs
       - run: node tests/ui/ai-native-swing-range.mjs
+      - run: node tests/ui/ai-native-risk-position.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
