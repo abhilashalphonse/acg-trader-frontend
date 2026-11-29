@@ -1,7 +1,7 @@
 // Phase 8B.5.1: local, chart-scoped drawing recognition. Persisted
 // createdBy/sourceId metadata is descriptive only, never mutation authority.
 import {getDrawingSnapshot,observeDrawingMutations,visibleDrawingOnTimeframe} from '../../utils/drawingStore.js';
-import {canonicalDrawingTimeframe} from '../../utils/drawingTools.js';
+import {drawingToolLabel,canonicalDrawingTimeframe} from '../../utils/drawingTools.js';
 const owned=new Map();
 let ownershipEpoch=0;
 const MAX_SYMBOLS=128,MAX_OWNED=256,MAX_LIST=20;
@@ -51,8 +51,7 @@ export function drawingOwnership(symbol,drawing){
  const live=getDrawingSnapshot(symbol).present.find(d=>d.id===drawing.id);
  return baseline&&baseline===exact(drawing)&&baseline===exact(live)?'VERIFIED_AI':'PROTECTED_AI';
 }
-const labels={hline:'Horizontal line',rectangle:'Rectangle'};
-const project=(symbol,d)=>Object.freeze({id:d.id,type:d.type,label:Object.hasOwn(labels,d.type)?labels[d.type]:'Chart drawing',ownership:drawingOwnership(symbol,d),locked:d.locked===true,hidden:d.hidden===true});
+const project=(symbol,d)=>Object.freeze({id:d.id,type:d.type,label:drawingToolLabel(d.type),kind:d.aiKind??null,ownership:drawingOwnership(symbol,d),locked:d.locked===true,hidden:d.hidden===true});
 export function inspectChartDrawings({symbol,timeframe,chartInstanceId,selection=null}={}){
  if(!symbolKey(symbol)||typeof chartInstanceId!=='string'||!chartInstanceId)return null;
  const frame=canonicalDrawingTimeframe(timeframe);
