@@ -1,3 +1,4 @@
+import {annotationIdentity} from './chartDrawingGeometry.js';
 // Visual annotation only. The source is the active chart's pinned displayed
 // OHLC data, not quotes, wall-clock freshness, server history or model text.
 // Gaps/malformed candles invalidate only the affected local pattern.
@@ -36,7 +37,7 @@ export async function buildLocalDrawingReceipt({snapshot,request,command,isVisib
  const {symbol,timeframe}=request.workspace,actions=[];
  for(const geometry of geometries){
   // Extension of an existing zone does not create a duplicate source ID.
-  const identity=geometry.type==='hline'?[geometry.type,geometry.time,geometry.price]:[geometry.type,geometry.fromTime,geometry.lower,geometry.upper];
+  const identity=annotationIdentity(geometry);if(!identity)return null;
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['active-chart-v1',symbol,timeframe,identity])));
   const sourceId='draw_'+Array.from(new Uint8Array(hash).slice(0,16),b=>b.toString(16).padStart(2,'0')).join('');
   if(signal?.aborted)return null;
