@@ -13,7 +13,7 @@ test('simulated-trading status and account eligibility remain visible beside her
   assert.ok(simulation > actions && actions > 0);
   assert.match(hero, /Simulated trading for authorized accounts/);
   assert.match(hero, /not a broker and does not accept trading deposits/);
-  assert.doesNotMatch(hero, /href="\/\?acg_auth=signup"/);
+  assert.match(hero, /href="\/\?acg_auth=signup"/);
 });
 
 test('home clearly distinguishes ACG Funded sign-in and authorized organization account connection', () => {
