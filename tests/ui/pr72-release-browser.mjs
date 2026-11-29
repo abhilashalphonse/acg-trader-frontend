@@ -222,8 +222,10 @@ try {
   // submit. Confirm that *positive UI state* appeared before a second click.
   // Never use an HTTP timeout or missing response as permission to resubmit.
   if (!readyBeforeClick) {
-    const draftReady = await ticketPanel.locator('[data-v4-buy-plan-ready="true"]')
-      .waitFor({state:'attached',timeout:5000}).then(()=>true).catch(()=>false);
+    const draftReady = await page.waitForFunction(() =>
+      document.querySelector('[aria-label="ACG Trader V4 live execution ticket"]')
+        ?.getAttribute('data-v4-buy-plan-ready')==='true',
+      null,{timeout:5000}).then(()=>true).catch(()=>false);
     if (draftReady) {
       assert.equal(submittedMarketRequests,0,
         'Refusing to confirm chart draft after a market request was submitted');
