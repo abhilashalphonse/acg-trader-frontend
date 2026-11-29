@@ -1,5 +1,6 @@
 // Selective deletion is a separate capability, never an edit command.
 // One visible, verified AI drawing; all bulk or inferred deletions denied.
+import {isNativeAnnotationType,annotationKind} from './chartDrawingGeometry.js';
 import {drawingOwnership} from './chartDrawingInventory.js';
 import {visibleDrawingOnTimeframe} from '../../utils/drawingStore.js';
 import {canonicalDrawingTimeframe} from '../../utils/drawingTools.js';
@@ -13,7 +14,7 @@ export function drawingDeleteCommand(question){
 export function resolveDrawingDeletion({question,workspace,snapshot,selection}={}){
  const command=drawingDeleteCommand(question),frame=canonicalDrawingTimeframe(workspace?.timeframe);
  if(!command||!Array.isArray(snapshot?.present)||!workspace?.symbol||!workspace.chartInstanceId||!frame)return {state:'DENIED'};
- let matches=snapshot.present.filter(d=>['hline','rectangle'].includes(d.type)&&(!command.target||d.type===command.target)&&visibleDrawingOnTimeframe(d,frame));
+ let matches=snapshot.present.filter(d=>isNativeAnnotationType(d.type)&&(!command.target||d.type===command.target&&(command.target==='rectangle'?annotationKind(d)==='FVG':annotationKind(d)==='LIQUIDITY'))&&visibleDrawingOnTimeframe(d,frame));
  if(command.selected){
   if(selection?.symbol!==workspace.symbol||selection.chartInstanceId!==workspace.chartInstanceId)return {state:'NO_TARGET'};
   matches=matches.filter(d=>d.id===selection.selectedId);
