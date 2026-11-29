@@ -33,10 +33,10 @@ test('each sign-in mode states the correct credentials and offers a security exp
   assert.match(personal, /href="\/account-security\.html"/);
 });
 
-test('public marketing does not imply demo registration is already enabled', () => {
+test('public marketing links to enabled personal demo and retains account-security disclosures', () => {
   const landing = source('public/acg-landing-v6.html');
   assert.match(landing, /Simulated trading for authorized accounts/);
-  assert.doesNotMatch(landing, /href="\/\?acg_auth=signup"/);
+  assert.match(landing, /href="\/\?acg_auth=signup"/);
   assert.match(landing, /href="\/account-security\.html"/);
   assert.match(landing, /ACG-MANAGEMENT, UNIPESSOAL LDA/);
 });
