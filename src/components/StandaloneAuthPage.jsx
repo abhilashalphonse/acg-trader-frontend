@@ -252,6 +252,10 @@ export default function StandaloneAuthPage() {
             </div>
           </div>}
         </>}
+        {enabled && <p className="acg-auth-security">
+          Google sign-in redirects to Google. Never enter your Google password here.{' '}
+          <a href="/account-security.html">Account security</a>
+        </p>}
       </ScreenCard>
     </div>
     <footer className="acg-auth-footer">
