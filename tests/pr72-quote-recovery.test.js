@@ -16,7 +16,9 @@ test('provider quote matches backend instrument age contract, not a fixed six-se
   assert.equal(isExecutableProviderQuote(quote(), 5000, 15001), false);
   assert.equal(isExecutableProviderQuote(quote(), 7000, 16000), true);
   assert.equal(isExecutableProviderQuote(quote({ isStale: true }), 5000, 10100), false);
-  assert.equal(isExecutableProviderQuote(quote({ sessionOpen: false }), 5000, 10100), false);
+  // A live reference quote may be available while Forex trading is closed.
+  // Only the backend may decide if an order may execute.
+  assert.equal(isExecutableProviderQuote(quote({ sessionOpen: false }), 5000, 10100), true);
   assert.equal(isExecutableProviderQuote(quote({ source: 'cached' }), 5000, 10100), false);
   assert.equal(isExecutableProviderQuote(quote({ ask: 59999 }), 5000, 10100), false);
 });
