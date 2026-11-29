@@ -1,3 +1,5 @@
+import {marketStructureAnnotations} from './localMarketStructure.js';
+import {isMarketStructureCommand,matchesMarketStructureCommand} from './marketStructureCommands.js';
 import {annotationIdentity} from './chartDrawingGeometry.js';
 // Visual annotation only. The source is the active chart's pinned displayed
 // OHLC data, not quotes, wall-clock freshness, server history or model text.
@@ -8,7 +10,21 @@ const time=n=>Number.isSafeInteger(n)&&n>=946684800&&n<=4102444800;
 const valid=b=>b&&b.complete!==false&&b.synthetic!==true&&time(b.time)&&[b.open,b.high,b.low,b.close].every(price)&&b.high>=Math.max(b.open,b.close,b.low)&&b.low<=Math.min(b.open,b.close);
 const consecutive=(a,b,step)=>valid(a)&&valid(b)&&b.time-a.time===step;
 export function chartDrawingCandidates({candles,step,command,isVisible=()=>true}={}){
- if(!Array.isArray(candles)||candles.length>512||!Number.isSafeInteger(step)||step<=0||!Object.hasOwn(orders,command))return null;
+ if(!Array.isArray(candles)||candles.length>512||!Number.isSafeInteger(step)||step<=0)return null;
+ if(isMarketStructureCommand(command)){
+  const seen=new Set(),out=[];
+  for(const g of marketStructureAnnotations(candles,step).reverse()){
+   if(!matchesMarketStructureCommand(command,g))continue;
+   const identity=annotationIdentity(g);
+   if(!identity||!isVisible(g))continue;
+   const key=JSON.stringify(identity);
+   if(seen.has(key))continue;
+   seen.add(key);out.push(g);
+   if(out.length===6)break;
+  }
+  return out;
+ }
+ if(!Object.hasOwn(orders,command))return null;
  const last=candles.findLast(valid);if(!last)return [];
  const levels=[],gaps=[];
  for(let i=1;i<candles.length-1;i++){
