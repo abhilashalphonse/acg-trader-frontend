@@ -214,16 +214,23 @@ try {
   let submittedMarketRequests = 0;
   page.on('request', request => { if (isMarketRequest(request)) submittedMarketRequests++; });
   const marketResponse = response => isMarketRequest(response.request());
+  const buyPlanState = () => ticketPanel.getAttribute('data-v4-buy-plan-ready');
+  const readyBeforeClick = (await buyPlanState()) === 'true';
   const firstAttempt=page.waitForResponse(marketResponse,{timeout:25000}).catch(()=>null);
   await buyButton.click();
-  // Only click the actual confirmation button if the first click has not
-  // submitted anything. NEVER click Buy again because a response timed out.
-  const confirmation=ticketPanel.getByRole('button',{name:/^Place BUY MARKET$/});
-  const requiresConfirmation=await confirmation.waitFor({state:'visible',timeout:5000})
-    .then(()=>true).catch(()=>false);
-  if(requiresConfirmation){
-    assert.equal(submittedMarketRequests,0,'Cannot confirm a trade that was already submitted');
-    await confirmation.click();
+  // An unplanned V4 Buy may intentionally create a chart draft rather than
+  // submit. Confirm that *positive UI state* appeared before a second click.
+  // Never use an HTTP timeout or missing response as permission to resubmit.
+  if (!readyBeforeClick) {
+    const draftReady = await ticketPanel.locator('[data-v4-buy-plan-ready="true"]')
+      .waitFor({state:'attached',timeout:5000}).then(()=>true).catch(()=>false);
+    if (draftReady) {
+      assert.equal(submittedMarketRequests,0,
+        'Refusing to confirm chart draft after a market request was submitted');
+      assert(await buyButton.isEnabled(), 'V4 Buy confirmation must be enabled');
+      await buyButton.click();
+      record('V4 chart-plan review explicitly confirmed before submission');
+    }
   }
   const uiFilled=await firstAttempt;
   assert(uiFilled,'Ambiguous UI execution: no backend response; refusing to submit another order');
@@ -276,7 +283,7 @@ try {
   record('authenticated pending creation and cancellation');
   await tradingRequest(federatedContext.request,'POST','/v1/trading/positions/'+pid+'/close',token,
     {accountId:acc,clientOrderId:'ci-partial-close-1',volume:'0.05'},['BTCUSD']);
-  await requestJson(federatedContext.request,'POST','/v1/trading/positions/'+pid+'/close',token,
+  await tradingRequest(federatedContext.request,'POST','/v1/trading/positions/'+pid+'/close',token,
     {accountId:acc,clientOrderId:'ci-final-close-1',volume:'0.05'},['BTCUSD']);
   record('partial close and full close at provider-derived executable prices');
 
