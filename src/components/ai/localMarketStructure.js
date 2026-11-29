@@ -36,7 +36,7 @@ function zonesForBreak(bars,i,pivot,side,out){
  for(let j=i-1;j>=start;j--){
   const b=bars[j],opposing=side==='UP'?b.close<b.open:b.close>b.open;
   if(!opposing)continue;
-  if(b.high>b.low&&survives(bars,i,side,b.low,b.high)&& (side==='UP'?event.close>b.high:event.close<b.low))
+  if(b.high>b.low&&survives(bars,j,side,b.low,b.high)&& (side==='UP'?event.close>b.high:event.close<b.low))
    out.push(zone('ORDER_BLOCK',b,end,b.low,b.high,direction(side)+' OB',side));
   break;
  }
@@ -52,7 +52,7 @@ function zonesForBreak(bars,i,pivot,side,out){
  }
  if(!base.length)return;
  const lower=Math.min(...base.map(b=>b.low)),upper=Math.max(...base.map(b=>b.high));
- if(lower>=upper||upper-lower>typical*1.5||!survives(bars,i,side,lower,upper)||(side==='UP'?event.close<=upper:event.close>=lower))return;
+ if(lower>=upper||upper-lower>typical*1.5||!survives(bars,i-base.length,side,lower,upper)||(side==='UP'?event.close<=upper:event.close>=lower))return;
  out.push(zone(side==='UP'?'DEMAND':'SUPPLY',base[0],end,lower,upper,side==='UP'?'Demand zone':'Supply zone',side));
 }
 export function marketStructureAnnotations(candles,step){
