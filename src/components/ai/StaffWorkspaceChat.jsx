@@ -1,3 +1,4 @@
+import {classicalDrawingDescription} from './classicalDrawingCommands.js';
 import {marketStructureDescription} from './marketStructureCommands.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {ArrowUp,Square,Sparkles,Copy,Check,LoaderCircle,ChartNoAxesCombined,Crosshair,Layers,ShieldCheck,ArrowUpRight,ThumbsUp,ThumbsDown,RefreshCw,MessageCircle,AlignLeft} from 'lucide-react';
@@ -203,7 +204,7 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
         if(!verified){setNotice('Chart context changed. No drawings applied.');return;}
         let text;
         const combined=drawingCommand.includes('_THEN_');
-        const structureDescription=marketStructureDescription(drawingCommand);
+        const structureDescription=marketStructureDescription(drawingCommand)??classicalDrawingDescription(drawingCommand);
         if(verified.state==='EMPTY')text='No eligible '+(structureDescription??(combined?'liquidity levels or fair value gaps':drawingCommand==='FVG'?'fair value gaps':'liquidity levels'))+' were found in the visible chart candles.';
         else{
           setProgress('DRAWING');
