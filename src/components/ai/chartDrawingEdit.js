@@ -1,6 +1,7 @@
 // Direct user requests only. Editing changes the visual annotation, not
 // detector evidence. Never infer a price, select an ambiguous object or use
 // assistant text as an executable instruction.
+import {isNativeAnnotationType,annotationKind} from './chartDrawingGeometry.js';
 import {drawingOwnership} from './chartDrawingInventory.js';
 import {visibleDrawingOnTimeframe,normalizeDrawing} from '../../utils/drawingStore.js';
 import {canonicalDrawingTimeframe} from '../../utils/drawingTools.js';
@@ -50,7 +51,7 @@ export function planDrawingEdit({question,workspace,snapshot,selection,latestClo
  const command=drawingEditCommand(question),frame=canonicalDrawingTimeframe(workspace?.timeframe);
  if(!command||!timeframes.includes(frame)||!Array.isArray(snapshot?.present)||!Number.isSafeInteger(latestClosedAtMs)||latestClosedAtMs%1000!==0)return fail('DENIED');
  const symbol=workspace.symbol;
- const scoped=snapshot.present.filter(d=>['hline','rectangle'].includes(d.type)&&(!command.target||d.type===command.target)&&
+ const scoped=snapshot.present.filter(d=>isNativeAnnotationType(d.type)&&(!command.target||d.type===command.target&&(command.target==='rectangle'?annotationKind(d)==='FVG':annotationKind(d)==='LIQUIDITY'))&&
    visibleDrawingOnTimeframe(command.kind==='SHOW'?{...d,hidden:false}:d,frame)&&
    (command.kind!=='SHOW'||d.hidden===true));
  let candidates;

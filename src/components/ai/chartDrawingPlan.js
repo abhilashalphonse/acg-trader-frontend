@@ -2,6 +2,7 @@
 // executable command. Only a trusted UI adapter may prepare a verified
 // proposal, then apply it after a separate explicit user confirmation.
 import {getDrawingSnapshot,commitDrawings} from '../../utils/drawingStore.js';
+import {normalizeAnnotationGeometry} from './chartDrawingGeometry.js';
 import {canonicalDrawingTimeframe} from '../../utils/drawingTools.js';
 
 const plans=new WeakSet(),used=new WeakSet();
@@ -15,23 +16,13 @@ const scope=s=>{
   return frames.has(timeframe)?{symbol:s.symbol,timeframe,chartInstanceId:s.chartInstanceId}:null;
 };
 const same=(a,b)=>a&&b&&a.symbol===b.symbol&&a.timeframe===b.timeframe&&a.chartInstanceId===b.chartInstanceId;
-const price=n=>typeof n==='number'&&Number.isFinite(n)&&n>0&&n<=1e12;
-const time=n=>Number.isSafeInteger(n)&&n>=946684800&&n<=4102444800; // UTC chart seconds, not milliseconds
-function normalizeAction(a){
-  if(a?.type==='hline'&&keys(a,'price,time,type')&&price(a.price)&&time(a.time))
-    return Object.freeze({type:a.type,a:Object.freeze({time:a.time,price:a.price}),b:Object.freeze({time:a.time,price:a.price})});
-  if(a?.type==='rectangle'&&keys(a,'fromTime,lower,toTime,type,upper')&&time(a.fromTime)&&time(a.toTime)&&
-    a.toTime>a.fromTime&&price(a.lower)&&price(a.upper)&&a.upper>a.lower)
-    return Object.freeze({type:a.type,a:Object.freeze({time:a.fromTime,price:a.upper}),b:Object.freeze({time:a.toTime,price:a.lower})});
-  return null;
-}
 // Candidate values must already be verified against trusted chart evidence or
 // exact explicit user input by the future adapter. This module validates
 // geometry, scope and atomicity, not the truth of market levels.
 export function prepareChartDrawingPlan({workspace,actions,now=Date.now()}={}){
   const chart=scope(workspace);
   if(!chart||!Number.isSafeInteger(now)||now<=0||!Array.isArray(actions)||actions.length<1||actions.length>8)return null;
-  const normalized=actions.map(normalizeAction);
+  const normalized=actions.map(normalizeAnnotationGeometry);
   if(normalized.some(a=>!a))return null;
   const plan=Object.freeze({workspace:Object.freeze(chart),drawingRevision:getDrawingSnapshot(chart.symbol).revision,
     expiresAtMs:now+120000,actions:Object.freeze(normalized)});
@@ -46,8 +37,8 @@ export function applyChartDrawingPlan(plan,{workspace,confirmed,now=Date.now()}=
   if(current.revision!==plan.drawingRevision)return false;
   const id=globalThis.crypto?.randomUUID?.();
   if(typeof id!=='string'||!id)return false;
-  const created=plan.actions.map((item,i)=>({id:'ai-'+id+'-'+i,type:item.type,a:{...item.a},b:{...item.b},
-    text:'',locked:false,hidden:false,timeframeVisibility:timeframe}));
+  const created=plan.actions.map((item,i)=>({id:'ai-'+id+'-'+i,type:item.type,a:{...item.a},b:{...item.b},...(item.riskTarget?{riskTarget:{...item.riskTarget}}:{}),...(item.aiKind?{aiKind:item.aiKind}:{}),...(item.style?{style:{...item.style}}:{}),
+    text:item.text??'',locked:false,hidden:false,timeframeVisibility:timeframe}));
   if(created.some(item=>current.present.some(existing=>existing.id===item.id)))return false;
   used.add(plan);
   commitDrawings(symbol,existing=>[...existing,...created]);

@@ -4,6 +4,7 @@ import {createAgentCursor} from './agentCursorController.js';
 import {createNativeAgentDrawingExecutor} from './nativeAgentDrawingExecutor.js';
 import {getDrawingSnapshot} from '../../utils/drawingStore.js';
 import {inspectChartDrawings,drawingOwnershipEpoch} from './chartDrawingInventory.js';
+import {normalizeAnnotationGeometry,annotationAnchors} from './chartDrawingGeometry.js';
 import {buildLocalDrawingReceipt} from './localChartDrawing.js';
 
 // Private chart capability scoped to the active mounted chart. The context
@@ -71,8 +72,8 @@ export default function AgentDrawingSurface({symbol,timeframe,chartInstanceId,co
      const size=coordinateApi.plotSize();
      const point=(time,price)=>coordinateApi.toScreen({time,price});
      const inside=p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=size.width&&p.y>=0&&p.y<=size.height;
-     if(g.type==='hline')return inside(point(g.time,g.price));
-     return inside(point(g.fromTime,g.upper))&&inside(point(g.toTime,g.lower));
+     const normalized=normalizeAnnotationGeometry(g),anchors=annotationAnchors(normalized);
+     return Boolean(anchors?.every(a=>inside(point(a.time,a.price))));
     };
     const result=await buildLocalDrawingReceipt({snapshot:captured,request,command,signal,isVisible});
     return pinned===captured&&!signal?.aborted&&readCurrentContext()?result:null;

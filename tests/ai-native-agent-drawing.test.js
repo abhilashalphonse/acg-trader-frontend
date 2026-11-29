@@ -286,3 +286,48 @@ test('expired deletion confirmation is consumed and never removes a drawing',asy
  assert.equal((await f.e.confirmDeletion(args)).state,'STALE');
  assert.equal(getDrawingSnapshot(symbol),before);
 });
+
+test('universal batch commits semantic zones, structure, Fibonacci and three-anchor risk tools through native storage and undo',async()=>{
+ const f=fixture('UNIVERSAL8C1'),symbol=f.request.workspace.symbol,baseline=getDrawingSnapshot(symbol);
+ const t=closed/1000, a={time:t-600,price:100},b={time:t-300,price:90};
+ const shapes=[
+  {type:'rectangle',fromTime:t-600,toTime:t-300,lower:90,upper:100,kind:'ORDER_BLOCK',label:'Bullish OB',style:{color:'#26A69A'}},
+  {type:'trendline',a,b:{...b,price:100},kind:'BOS',label:'BOS'},
+  {type:'fibonacci',a,b,kind:'FIBONACCI'},
+  {type:'long-position',a,b,riskTarget:{time:b.time,price:120},kind:'RISK_REWARD'}
+ ];
+ f.receipt.actions=shapes.map((geometry,i)=>{const id='draw_'+String(i+1).repeat(32);return {geometry,sourceId:id,drawingKey:id,sourceTimeframe:'5m'};});
+ const out=await f.e.execute(f);assert.equal(out.state,'VERIFIED');assert.equal(out.count,4);
+ const after=getDrawingSnapshot(symbol);
+ assert.equal(after.revision,baseline.revision+1);
+ assert.deepEqual(after.present.map(d=>d.aiKind),['ORDER_BLOCK','BOS','FIBONACCI','RISK_REWARD']);
+ assert.equal(after.present[0].text,'Bullish OB');assert.equal(after.present[0].style.color,'#26A69A');
+ assert.deepEqual(after.present[3].riskTarget,{time:b.time,price:120});
+ assert.equal(f.events.filter(e=>e[0]==='move').length,9);
+ assert.ok(after.present.every(d=>drawingOwnership(symbol,d)==='VERIFIED_AI'));
+ assert.deepEqual(f.e.undoLastBatch(),{state:'UNDONE',count:4});
+ assert.deepEqual(getDrawingSnapshot(symbol).present,baseline.present);
+});
+test('third risk anchor must be in bounds; invalid long/short geometry cannot partially commit',async()=>{
+ const f=fixture('UNIVERSALRISK'),symbol=f.request.workspace.symbol;
+ const t=closed/1000, geometry={type:'long-position',a:{time:t-600,price:100},b:{time:t-300,price:90},riskTarget:{time:t-300,price:250},kind:'RISK_REWARD'};
+ f.receipt.actions[1].geometry=geometry;
+ assert.equal((await f.e.execute(f)).state,'OFFSCREEN');
+ geometry.riskTarget.price=80;
+ assert.equal((await f.e.execute(f)).state,'DENIED');
+ assert.equal(getDrawingSnapshot(symbol).present.length,0);
+});
+test('selected generic annotation can be styled and deleted; order blocks are not FVG targets',async()=>{
+ const f=fixture('UNIVERSALKIND'),symbol=f.request.workspace.symbol;
+ f.receipt.actions[1].geometry={...f.receipt.actions[1].geometry,kind:'ORDER_BLOCK',label:'OB'};
+ assert.equal((await f.e.execute(f)).state,'VERIFIED');
+ const d=getDrawingSnapshot(symbol).present[1],selection={symbol,chartInstanceId:f.request.workspace.chartInstanceId,selectedId:d.id};
+ const request={...f.request,drawingRevision:getDrawingSnapshot(symbol).revision};
+ assert.equal((await f.e.edit({request,question:'Change AI FVG to blue',selection:null,readSelection:()=>null})).state,'NO_TARGET');
+ assert.equal((await f.e.edit({request,question:'Change selected drawing to blue',selection,readSelection:()=>selection})).state,'EDITED');
+ assert.equal(getDrawingSnapshot(symbol).present[1].style.color,'#2962FF');
+ assert.equal(f.e.previewDeletion({question:'Delete AI FVG',selection:null}).state,'NO_TARGET');
+ const preview=f.e.previewDeletion({question:'Delete selected AI drawing',selection});
+ assert.equal(preview.state,'CONFIRM_REQUIRED');
+ assert.equal((await f.e.confirmDeletion({request:{...request,drawingRevision:getDrawingSnapshot(symbol).revision},preview,selection,readSelection:()=>selection})).state,'DELETED');
+});
