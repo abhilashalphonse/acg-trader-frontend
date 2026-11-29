@@ -9,6 +9,8 @@ import {ArrowUp,Square,Sparkles,Copy,Check,LoaderCircle,ChartNoAxesCombined,Cros
 import {apiRequest} from '../../api/client.js';
 import {chartContextLabel} from './aiPreview.js';
 import AssistantMarkdown from './AssistantMarkdown.jsx';
+import VerifiedWorkspaceReport from './VerifiedWorkspaceReport.jsx';
+import {workspaceContext} from './workspaceReport.js';
 import {chartDrawingCommand} from './chartDrawingCommand.js';
 import {drawingInspectionCommand} from './chartDrawingInventory.js';
 import {drawingEditCommand} from './chartDrawingEdit.js';
@@ -48,15 +50,16 @@ export function projectWorkspaceAnswer(result,expected){
     !Number.isSafeInteger(result.usage?.outputTokens)||result.usage.outputTokens<0||result.usage.outputTokens>2048)return null;
   return {text:result.answer,context:result.context,tokens:result.usage.inputTokens+result.usage.outputTokens};
 }
-export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agentDrawingPort=null}){
+export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agentDrawingPort=null,reportFixture=null}){
   const chart=chartContextLabel(symbol,timeframe);
   const suggestions=workspaceSuggestions(chart.symbol);
   const instrument=market?.symbol===chart.symbol?market:null;
   const feedStatus=chartFeedStatus(instrument,chart.symbol);
   const [connectionId]=useState(()=>crypto.randomUUID());
   const [consent,setConsent]=useState(null);
-  const [includeMarket,setMarket]=useState(true);
-  const [includeAccount,setAccount]=useState(true);
+  const [includeMarket,setMarket]=useState(Boolean(runtime));
+  const [includeAccount,setAccount]=useState(Boolean(runtime));
+  const [fixtureReport,setFixtureReport]=useState(null);
   const [messages,setMessages]=useState([]);
   const [draft,setDraft]=useState('');
   const [busy,setBusy]=useState(false);
@@ -68,7 +71,8 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
   const [pendingDelete,setPendingDelete]=useState(null);
   const latestAnswer=useRef(null);
   const active=useRef(null),operation=useRef(null),inFlight=useRef(false),historyStart=useRef(0),bottom=useRef(null),input=useRef(null);
-  const valid=Boolean(runtime?.token&&runtime.accountId&&chart.symbol&&allowedFrames.includes(chart.timeframe));
+  const valid=Boolean(runtime?.runtimeMode==='WORKSPACE_CHAT'&&runtime.token&&runtime.accountId&&chart.symbol&&allowedFrames.includes(chart.timeframe));
+  const fixtureAvailable=import.meta.env.DEV&&!runtime&&typeof reportFixture==='function'&&Boolean(chart.symbol&&chart.timeframe);
   const call=(op,extra,signal,workspaceProgress=null,workspaceDelta=null)=>apiRequest('/v1/ai/pilot/'+op,{method:'POST',token:runtime.token,
     body:{accountId:runtime.accountId,connectionId,symbol:chart.symbol,timeframe:chart.timeframe,...extra},signal,timeoutMs:40000,workspaceProgress,workspaceDelta});
   useEffect(()=>{
@@ -257,14 +261,16 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
   }
   return <>
     <div className="aic-context aic-workspace-context">
-      <div className="aic-workspace-instrument"><div className="aic-instrument-identity">{instrument&&<InstrumentAvatar instrument={instrument} size={30}/>}<div className="aic-instrument-title"><strong>{chart.symbol||'No chart'}{feedStatus!=='UNKNOWN'&&<span className={'aic-feed-dot aic-feed-'+feedStatus.toLowerCase()} title={'Terminal feed: '+feedStatus.toLowerCase()} aria-label={'Terminal feed: '+feedStatus.toLowerCase()}/>}</strong><span>{Object.hasOwn(instrumentNames,chart.symbol)?instrumentNames[chart.symbol]+' · ':instrument?.name?instrument.name+' · ':''}{chart.timeframe||'—'}</span></div></div><span className="aic-model aic-model-pill" title="Current supported model">GPT-6 Luna</span></div>
+      <div className="aic-workspace-instrument"><div className="aic-instrument-identity">{instrument&&<InstrumentAvatar instrument={instrument} size={30}/>}<div className="aic-instrument-title"><strong>{chart.symbol||'No chart'}{feedStatus!=='UNKNOWN'&&<span className={'aic-feed-dot aic-feed-'+feedStatus.toLowerCase()} title={'Terminal feed: '+feedStatus.toLowerCase()} aria-label={'Terminal feed: '+feedStatus.toLowerCase()}/>}</strong><span>{Object.hasOwn(instrumentNames,chart.symbol)?instrumentNames[chart.symbol]+' · ':instrument?.name?instrument.name+' · ':''}{chart.timeframe||'—'}</span></div></div><span className="aic-model aic-model-pill" title={valid?'Current supported model':'AI access unavailable'}>{valid?'GPT-6 Luna':'Unavailable'}</span></div>
     </div>
     <div className={'aic-body aic-workspace-body'+(!messages.length?' aic-welcome-body':'')} aria-live="polite">
       {!messages.length&&<div className="aic-welcome">
         <Sparkles className="aic-welcome-icon" size={32} strokeWidth={1.45} aria-hidden="true"/>
         <h3>What's on your mind?</h3>
-        <p>Explore the markets, find trading opportunities or understand your risk.</p>
-        <div className="aic-welcome-suggestions">{suggestions.map((q,i)=>{const Icon=suggestionIcons[i];return <button key={q} type="button" onClick={()=>{setDraft(q);input.current?.focus();}}><Icon size={16} strokeWidth={1.6} aria-hidden="true"/><span>{q}</span><ArrowUpRight className="aic-suggestion-arrow" size={13} aria-hidden="true"/></button>;})}</div>
+        <p>{valid?'Explore the markets, find trading opportunities or understand your risk.':'AI access is not available for this account right now.'}</p>
+        {valid&&<div className="aic-welcome-suggestions">{suggestions.map((q,i)=>{const Icon=suggestionIcons[i];return <button key={q} type="button" onClick={()=>{setDraft(q);input.current?.focus();}}><Icon size={16} strokeWidth={1.6} aria-hidden="true"/><span>{q}</span><ArrowUpRight className="aic-suggestion-arrow" size={13} aria-hidden="true"/></button>;})}</div>}
+        {fixtureAvailable&&includeMarket&&<button type="button" className="aic-report-trigger" onClick={()=>setFixtureReport(reportFixture(workspaceContext(chart.symbol,chart.timeframe,true)))}>Show sample report</button>}
+        {fixtureAvailable&&includeMarket&&fixtureReport&&<VerifiedWorkspaceReport envelope={fixtureReport.envelope} expected={{...fixtureReport.expected,symbol:chart.symbol,timeframe:chart.timeframe,includeChartContext:true}} fixture/>}
       </div>}
       {messages.map((m,i)=><article key={m.id} ref={i===messages.length-1&&m.role==='assistant'?latestAnswer:null} className={'aic-workspace-message '+(m.role==='user'?'aic-user-message':'aic-assistant-message')}>
         {m.role==='assistant'&&<div className="aic-answer-heading"><span className="aic-answer-avatar"><Sparkles size={14}/></span><strong>ACG AI</strong><span className="aic-answer-instrument">GPT-6 Luna</span></div>}
@@ -294,18 +300,18 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
     </div>
     <div className="aic-footer aic-workspace-footer">
       <div className="aic-composer aic-workspace-composer">
-        <textarea ref={input} value={draft} aria-label="Message ACG AI" placeholder="Ask ACG AI…" rows={2}
+        <textarea ref={input} value={draft} aria-label="Message ACG AI" placeholder="Ask ACG AI…" rows={2} disabled={!valid}
           onChange={e=>{if(bytes(e.target.value)<=4096)setDraft(e.target.value);}}
           onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent?.isComposing){e.preventDefault();void send();}}}/>
         <div className="aic-composer-bottom">
           <div className="aic-context-chips" role="group" aria-label="Context shared with AI">
-            <button type="button" className="aic-context-chip" aria-pressed={includeMarket} aria-label="Chart context" disabled={busy||!!pendingDelete} onClick={()=>changeContext(setMarket,!includeMarket)}><span className="aic-chip-check">{includeMarket&&<Check size={12}/>}</span>Chart</button>
-            <button type="button" className="aic-context-chip" aria-pressed={includeAccount} aria-label="Account context" disabled={busy} onClick={()=>changeContext(setAccount,!includeAccount)}><span className="aic-chip-check">{includeAccount&&<Check size={12}/>}</span>Account</button>
+            <button type="button" className="aic-context-chip" aria-pressed={includeMarket} aria-label="Chart context" disabled={(!valid&&!fixtureAvailable)||busy||!!pendingDelete} onClick={()=>{if(fixtureAvailable){setMarket(!includeMarket);setFixtureReport(null);}else changeContext(setMarket,!includeMarket);}}><span className="aic-chip-check">{includeMarket&&<Check size={12}/>}</span>Chart</button>
+            <button type="button" className="aic-context-chip" aria-pressed={includeAccount} aria-label="Account context" disabled={!valid||busy} onClick={()=>changeContext(setAccount,!includeAccount)}><span className="aic-chip-check">{includeAccount&&<Check size={12}/>}</span>Account</button>
           </div>
           <button className="aic-workspace-send" type="button" aria-label={busy?'Stop response':'Send message'} disabled={!busy&&(!consent||!!pendingDelete||!validQuestion(draft))} onClick={()=>busy?operation.current?.abort():void send()}>{busy?<Square size={15}/>:<ArrowUp size={17}/>}</button>
         </div>
       </div>
-      <p className="aic-disclaimer">Selected context and messages are shared with OpenAI. AI can make mistakes. No trade execution.</p>
+      <p className="aic-disclaimer">{valid?'Selected context and messages are shared with OpenAI. AI can make mistakes. No trade execution.':'No messages or account data are sent while AI access is unavailable.'}</p>
     </div>
   </>;
 }
