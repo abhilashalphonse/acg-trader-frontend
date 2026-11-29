@@ -13,6 +13,8 @@ on:
       - 'tests/ui/ai-mobile-agent-drawing.mjs'
       - 'tests/ui/ai-native-market-structure.mjs'
       - 'tests/ui/ai-native-classical-drawings.mjs'
+      - 'tests/ui/ai-native-swing-range.mjs'
+      - 'src/components/trading-v2/DrawingLayer.jsx'
       - 'src/v4PositionsAuditMain.jsx'
       - '.github/workflows/ai-native-chat.yml'
   workflow_dispatch:
@@ -42,6 +44,7 @@ jobs:
       - run: node tests/ui/ai-mobile-agent-drawing.mjs
       - run: node tests/ui/ai-native-market-structure.mjs
       - run: node tests/ui/ai-native-classical-drawings.mjs
+      - run: node tests/ui/ai-native-swing-range.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

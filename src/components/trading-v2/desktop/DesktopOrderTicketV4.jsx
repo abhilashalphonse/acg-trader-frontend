@@ -542,7 +542,13 @@ export default function DesktopOrderTicketV4({
     :slideMin+(slideMax-slideMin)*p);
   // Keep local editing state when quotes move; committed value is read from
   // live account/plan state. Never freeze financial values at first render.
-  return <section className="v4-live-scope v4-ticket" aria-label="ACG Trader V4 live execution ticket">
+  // Read-only marker for distinguishing an unsubmitted chart-plan review
+  // from an actual backend execution. Does not change any trading behavior.
+  const marketBuyPlanReady=Boolean(tradePlan && family==='market'
+    && String(effective?.side||'').toLowerCase()==='buy'
+    && String(tradePlan.symbol||'').toUpperCase()===String(market?.symbol||'').toUpperCase());
+  return <section className="v4-live-scope v4-ticket" aria-label="ACG Trader V4 live execution ticket"
+    data-v4-buy-plan-ready={marketBuyPlanReady?'true':'false'}>
     <div className="v4-ticket-body">
       <div className="v4-instrument">
         <InstrumentAvatar instrument={market} size={32}/>

@@ -1,3 +1,4 @@
+import {swingRangeDescription} from './swingRangeCommands.js';
 import {classicalDrawingDescription} from './classicalDrawingCommands.js';
 import {marketStructureDescription} from './marketStructureCommands.js';
 import React,{useEffect,useRef,useState} from 'react';
@@ -204,7 +205,7 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
         if(!verified){setNotice('Chart context changed. No drawings applied.');return;}
         let text;
         const combined=drawingCommand.includes('_THEN_');
-        const structureDescription=marketStructureDescription(drawingCommand)??classicalDrawingDescription(drawingCommand);
+        const structureDescription=marketStructureDescription(drawingCommand)??classicalDrawingDescription(drawingCommand)??swingRangeDescription(drawingCommand);
         if(verified.state==='EMPTY')text='No eligible '+(structureDescription??(combined?'liquidity levels or fair value gaps':drawingCommand==='FVG'?'fair value gaps':'liquidity levels'))+' were found in the visible chart candles.';
         else{
           setProgress('DRAWING');

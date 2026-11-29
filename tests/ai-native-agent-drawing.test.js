@@ -350,3 +350,25 @@ test('parallel channel pair uses one native batch and one undo; offscreen bounda
  assert.deepEqual(f.e.undoLastBatch(),{state:'UNDONE',count:2});
  assert.deepEqual(getDrawingSnapshot(symbol).present,before.present);
 });
+
+test('premium discount and equilibrium are one verified native batch; FVG edits cannot target range zones',async()=>{
+ const f=fixture('RANGE8C4'),symbol=f.request.workspace.symbol,before=getDrawingSnapshot(symbol),t=closed/1000;
+ const shapes=[
+  {type:'rectangle',kind:'PREMIUM',fromTime:t-600,toTime:t-300,lower:100,upper:110,label:'Premium zone'},
+  {type:'rectangle',kind:'DISCOUNT',fromTime:t-600,toTime:t-300,lower:90,upper:100,label:'Discount zone'},
+  {type:'hline',kind:'EQUILIBRIUM',time:t-600,price:100,label:'Equilibrium 50%'}
+ ];
+ f.receipt.actions=shapes.map((geometry,i)=>{const id='draw_'+String(i+1).repeat(32);return {geometry,sourceId:id,drawingKey:id,sourceTimeframe:'5m'};});
+ const project=f.coordinateApi.toScreen;
+ f.coordinateApi.toScreen=p=>p.price===90?{x:999,y:10}:project(p);
+ assert.equal((await f.e.execute(f)).state,'OFFSCREEN');assert.equal(getDrawingSnapshot(symbol),before);
+ f.coordinateApi.toScreen=project;
+ const out=await f.e.execute(f);assert.equal(out.state,'VERIFIED');assert.equal(out.count,3);
+ const after=getDrawingSnapshot(symbol);
+ assert.equal(after.revision,before.revision+1);
+ assert.deepEqual(after.present.map(d=>d.aiKind),['PREMIUM','DISCOUNT','EQUILIBRIUM']);
+ assert.equal(f.e.previewDeletion({question:'Delete AI FVG',selection:null}).state,'NO_TARGET');
+ assert.equal(f.e.previewDeletion({question:'Delete AI liquidity line',selection:null}).state,'NO_TARGET');
+ assert.deepEqual(f.e.undoLastBatch(),{state:'UNDONE',count:3});
+ assert.deepEqual(getDrawingSnapshot(symbol).present,before.present);
+});

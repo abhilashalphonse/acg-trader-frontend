@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { waitForExecutableProviderQuote, withStaleQuoteRecovery } from './pr72-quote-recovery.mjs';
 import process from 'node:process';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -19,6 +20,8 @@ const report = { outcome:'FAIL', checks:[], browser:'Chrome', authPaths:[], prov
   credentialPersistence:false, frontendSha:process.env.PR72_FRONTEND_SHA,
   backendSha:process.env.PR72_BACKEND_SHA, blockedReason:null };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const quoteAgeLimits = new Map();
+const executedCommands = [];
 
 async function requestJson(request, method, path, token, data, accepted=[200,201]) {
   const response = await request.fetch(api + path, {
@@ -46,16 +49,82 @@ async function quote(request, symbol) {
   return body.quotes?.find(q=>q.symbol===symbol)||null;
 }
 async function freshQuote(request, symbol, timeout=60000) {
-  const until=Date.now()+timeout;
-  while(Date.now()<until) {
-    const q=await quote(request,symbol);
-    if(q&&q.isStale!==true&&Number(q.ask)>=Number(q.bid)&&Number(q.bid)>0
-      &&Date.now()-Number(q.receivedAtMs)<6000&&Date.now()-Number(q.receivedAtMs)>=-10000
-      &&/twelve-data/i.test(String(q.source))) return q;
-    await delay(1500);
-  }
-  throw Error('BLOCKED: real provider quote unavailable or too old for '+symbol);
+  const maxQuoteAgeMs = quoteAgeLimits.get(symbol);
+  assert(Number.isFinite(maxQuoteAgeMs) && maxQuoteAgeMs > 0, 'Missing backend quote age contract for ' + symbol);
+  return waitForExecutableProviderQuote({
+    getQuote: requested => quote(request, requested),
+    symbol, maxQuoteAgeMs, timeoutMs: timeout,
+  });
 }
+// Read all pages. A partial history cannot prove an order/deal was not duplicated.
+async function tradingHistory(request, token, accountId, kind) {
+  const items = [];
+  let cursor = null;
+  for (let page = 0; page < 30; page++) {
+    const path = '/v1/trading/accounts/' + accountId + '/history/' + kind
+      + '?limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+    const result = await requestJson(request, 'GET', path, token);
+    assert(Array.isArray(result.value.items), 'History response must contain items');
+    items.push(...result.value.items);
+    if (!result.value.page?.hasMore) return items;
+    cursor = result.value.page.nextCursor;
+    assert(cursor, 'Incomplete paginated ' + kind + ' history');
+  }
+  throw Error('Cannot verify trade uniqueness: ' + kind + ' history exceeded 30 pages');
+}
+async function assertNoOrderForKey(request, token, accountId, clientOrderId) {
+  const orders = await tradingHistory(request, token, accountId, 'orders');
+  assert.equal(orders.filter(order => order.clientOrderId === clientOrderId).length, 0,
+    'Stale quote rejected but order already persisted for ' + clientOrderId);
+}
+async function tradingRequest(request, method, path, token, data, symbols) {
+  assert(typeof data?.clientOrderId === 'string' && data.clientOrderId.length > 0,
+    'A stable clientOrderId is required for retryable trading commands');
+  assert(Array.isArray(symbols) && symbols.length > 0, 'Require a symbol for quote recovery');
+  const label = method + ' ' + path.replace(/\/[0-9a-f]{24}/ig, '/:id');
+  // The payload and clientOrderId remain byte-for-byte identical on every attempt.
+  const result = await withStaleQuoteRecovery({
+    label,
+    send: async () => {
+      const { response, value } = await requestJson(request, method, path, token, data, [200, 201, 503]);
+      return { status: response.status(), response, value };
+    },
+    assertNoMutation: () => assertNoOrderForKey(request, token, data.accountId, data.clientOrderId),
+    waitForQuote: async remaining => {
+      const deadline = Date.now() + remaining;
+      for (const symbol of symbols) {
+        await freshQuote(request, symbol, Math.max(1, deadline - Date.now()));
+      }
+    },
+  });
+  assert.equal(result.value.order?.clientOrderId, data.clientOrderId,
+    'Executed order must match the requested idempotency key');
+  assert(result.value.deal?.id && result.value.order?.id, 'A successful trade must have one order and deal');
+  executedCommands.push({ accountId: data.accountId, key: data.clientOrderId,
+    orderId: result.value.order.id, dealId: result.value.deal.id });
+  if (result.staleRejections) record('stale quote safely recovered for ' + data.clientOrderId);
+  return { response: result.response, value: result.value };
+}
+async function assertUniqueExecutions(request, token) {
+  const byAccount = new Map();
+  for (const entry of executedCommands) {
+    if (!byAccount.has(entry.accountId)) {
+      const [orders, deals] = await Promise.all([
+        tradingHistory(request, token, entry.accountId, 'orders'),
+        tradingHistory(request, token, entry.accountId, 'deals'),
+      ]);
+      byAccount.set(entry.accountId, { orders, deals });
+    }
+    const { orders, deals } = byAccount.get(entry.accountId);
+    const matchedOrders = orders.filter(o => o.clientOrderId === entry.key);
+    assert.equal(matchedOrders.length, 1, 'Exactly one order is required for ' + entry.key);
+    assert.equal(matchedOrders[0].id, entry.orderId, 'Order identity must remain stable for ' + entry.key);
+    const matchedDeals = deals.filter(d => d.orderId === entry.orderId);
+    assert.equal(matchedDeals.length, 1, 'Exactly one deal is required for ' + entry.key);
+    assert.equal(matchedDeals[0].id, entry.dealId, 'Deal identity must remain stable for ' + entry.key);
+  }
+}
+
 async function finishFailure(e) {
   report.outcome='FAIL';
   report.blockedReason=String(e.message||e)
@@ -117,6 +186,13 @@ try {
   assert(granted.value.accounts.length>=3,'federated grants include USD and EUR account');
   const acc = privateData.accounts.primary;
 
+  const btcContract = (await requestJson(federatedContext.request,'GET','/v1/instruments/BTCUSD',token)).value.instrument;
+  const fxContract = (await requestJson(federatedContext.request,'GET','/v1/instruments/EURUSD',token)).value.instrument;
+  for (const contract of [btcContract, fxContract]) {
+    const age = Number(contract.maxQuoteAgeMs || 5000);
+    assert(Number.isFinite(age) && age > 0, 'Backend instrument quote freshness limit must be valid');
+    quoteAgeLimits.set(contract.symbol, age);
+  }
   const liveBtc=await freshQuote(federatedContext.request,'BTCUSD');
   const liveFx=await freshQuote(federatedContext.request,'EURUSD');
   assert(liveBtc.source&&liveFx.source);
@@ -134,36 +210,63 @@ try {
   const deadline=Date.now()+30000;
   while (!(await buyButton.isEnabled()) && Date.now()<deadline) await delay(750);
   assert(await buyButton.isEnabled(),'V4 Buy must be enabled on fresh provider quotes');
-  const marketResponse=r=>r.url().endsWith('/v1/trading/orders/market')&&r.request().method()==='POST';
-  const firstAttempt=page.waitForResponse(marketResponse,{timeout:5000}).catch(()=>null);
+  const isMarketRequest = request => request.url().endsWith('/v1/trading/orders/market') && request.method()==='POST';
+  let submittedMarketRequests = 0;
+  page.on('request', request => { if (isMarketRequest(request)) submittedMarketRequests++; });
+  const marketResponse = response => isMarketRequest(response.request());
+  const buyPlanState = () => ticketPanel.getAttribute('data-v4-buy-plan-ready');
+  const readyBeforeClick = (await buyPlanState()) === 'true';
+  const firstAttempt=page.waitForResponse(marketResponse,{timeout:25000}).catch(()=>null);
   await buyButton.click();
-  let uiFilled=await firstAttempt;
-  if(!uiFilled){
-    // V4 sometimes requires a chart-plan review rather than one-click fill.
-    // Continue through the visible confirmation action as a real user would.
-    const confirmation=ticketPanel.getByRole('button',{name:/^Place BUY MARKET$/});
-    const action=await confirmation.isVisible()?confirmation:buyButton;
-    const secondAttempt=page.waitForResponse(marketResponse,{timeout:20000});
-    await action.click();
-    uiFilled=await secondAttempt;
+  // An unplanned V4 Buy may intentionally create a chart draft rather than
+  // submit. Confirm that *positive UI state* appeared before a second click.
+  // Never use an HTTP timeout or missing response as permission to resubmit.
+  if (!readyBeforeClick) {
+    const draftReady = await page.waitForFunction(() =>
+      document.querySelector('[aria-label="ACG Trader V4 live execution ticket"]')
+        ?.getAttribute('data-v4-buy-plan-ready')==='true',
+      null,{timeout:5000}).then(()=>true).catch(()=>false);
+    if (draftReady) {
+      assert.equal(submittedMarketRequests,0,
+        'Refusing to confirm chart draft after a market request was submitted');
+      assert(await buyButton.isEnabled(), 'V4 Buy confirmation must be enabled');
+      await buyButton.click();
+      record('V4 chart-plan review explicitly confirmed before submission');
+    }
   }
+  const uiFilled=await firstAttempt;
+  assert(uiFilled,'Ambiguous UI execution: no backend response; refusing to submit another order');
+  assert.equal(submittedMarketRequests,1,'The UI must send exactly one market order request');
   assert.equal(uiFilled.status(),201,'V4 ticket actually submitted and filled');
-  const uiPosition=(await uiFilled.json()).position;
+  const uiExecution=await uiFilled.json();
+  const uiPosition=uiExecution.position;
   assert(uiPosition?.id,'V4 ticket returned an open position');
+  assert(uiExecution.order?.clientOrderId && uiExecution.deal?.id,'UI order and deal identities must be available');
+  executedCommands.push({accountId:privateData.accounts.secondary,key:uiExecution.order.clientOrderId,
+    orderId:uiExecution.order.id,dealId:uiExecution.deal.id});
   record('V4 ticket Buy button executes through authenticated backend');
-  await requestJson(federatedContext.request,'POST','/v1/trading/positions/'+uiPosition.id+'/close',token,
-    {accountId:privateData.accounts.secondary,clientOrderId:'ci-ui-close'});
+  // V4 can execute the selected chart instrument, not necessarily BTCUSD.
+  const uiSymbol = String(uiPosition.symbol || '').toUpperCase();
+  assert(uiSymbol, 'UI fill must expose its actual execution symbol');
+  if (!quoteAgeLimits.has(uiSymbol)) {
+    const uiContract = (await requestJson(federatedContext.request,'GET',
+      '/v1/instruments/'+encodeURIComponent(uiSymbol),token)).value.instrument;
+    const age = Number(uiContract.maxQuoteAgeMs || 5000);
+    assert(Number.isFinite(age) && age > 0, 'UI instrument quote age contract must be valid');
+    quoteAgeLimits.set(uiSymbol, age);
+  }
+  await tradingRequest(federatedContext.request,'POST','/v1/trading/positions/'+uiPosition.id+'/close',token,
+    {accountId:privateData.accounts.secondary,clientOrderId:'ci-ui-close'},[uiSymbol]);
 
-  const first=await requestJson(federatedContext.request,'POST','/v1/trading/orders/market',token,
-    {accountId:acc,clientOrderId:'ci-market-primary',symbol:'BTCUSD',side:'BUY',volume:'0.1'});
+  const first=await tradingRequest(federatedContext.request,'POST','/v1/trading/orders/market',token,
+    {accountId:acc,clientOrderId:'ci-market-primary',symbol:'BTCUSD',side:'BUY',volume:'0.1'},['BTCUSD']);
   assert.equal(first.value.position.status,'OPEN');
   assert(Number(first.value.position.margin)>0,'positive live quote margin');
   const pid=first.value.position.id;
   record('authenticated provider-price market order and initial margin');
   // Provider quotes can have odd cents; halving one is not necessarily tick-aligned.
   // Read the actual instrument contract and round the distant BUY level down.
-  const contract = await requestJson(federatedContext.request,'GET','/v1/instruments/BTCUSD',token);
-  const { tickSize, digits } = contract.value.instrument;
+  const { tickSize, digits } = btcContract;
   const tick = Number(tickSize);
   assert(tick > 0 && Number.isInteger(digits) && digits >= 0 && digits <= 12);
   const tickCount = Math.floor(Number(liveBtc.bid) * 0.5 / tick);
@@ -180,15 +283,15 @@ try {
   await requestJson(federatedContext.request,'POST','/v1/trading/orders/'+oid+'/cancel',token,
     {accountId:acc,clientRequestId:'ci-cancel-1'});
   record('authenticated pending creation and cancellation');
-  await requestJson(federatedContext.request,'POST','/v1/trading/positions/'+pid+'/close',token,
-    {accountId:acc,clientOrderId:'ci-partial-close-1',volume:'0.05'});
-  await requestJson(federatedContext.request,'POST','/v1/trading/positions/'+pid+'/close',token,
-    {accountId:acc,clientOrderId:'ci-final-close-1',volume:'0.05'});
+  await tradingRequest(federatedContext.request,'POST','/v1/trading/positions/'+pid+'/close',token,
+    {accountId:acc,clientOrderId:'ci-partial-close-1',volume:'0.05'},['BTCUSD']);
+  await tradingRequest(federatedContext.request,'POST','/v1/trading/positions/'+pid+'/close',token,
+    {accountId:acc,clientOrderId:'ci-final-close-1',volume:'0.05'},['BTCUSD']);
   record('partial close and full close at provider-derived executable prices');
 
   const euro=privateData.accounts.eur;
-  const euroTrade=await requestJson(federatedContext.request,'POST','/v1/trading/orders/market',token,
-    {accountId:euro,clientOrderId:'ci-eur-cross',symbol:'BTCUSD',side:'BUY',volume:'0.1'});
+  const euroTrade=await tradingRequest(federatedContext.request,'POST','/v1/trading/orders/market',token,
+    {accountId:euro,clientOrderId:'ci-eur-cross',symbol:'BTCUSD',side:'BUY',volume:'0.1'},['BTCUSD','EURUSD']);
   assert(Number(euroTrade.value.position.margin)>0,'EUR account margin');
   record('cross-currency EUR account trade with live EURUSD conversion');
   // Keep an open cross-currency position while interrupting its FX converter.
@@ -217,6 +320,7 @@ try {
   const afterOutage=await requestJson(federatedContext.request,'POST','/v1/trading/orders/market',token,
     {accountId:euro,clientOrderId:'ci-eur-fx-outage',symbol:'BTCUSD',side:'BUY',volume:'0.1'},[409,422,503]);
   assert.notEqual(afterOutage.value?.position?.status,'OPEN','stale FX must not execute');
+  await assertNoOrderForKey(federatedContext.request,token,euro,'ci-eur-fx-outage');
   record('isolated FX delivery interruption blocks exposure');
   await control(federatedContext.request,'recover',{symbol:'EURUSD'});
   await freshQuote(federatedContext.request,'EURUSD');
@@ -227,18 +331,20 @@ try {
     return display && display!=='—';
   },null,{timeout:30000});
   record('frontend restores verified equity only after provider recovery');
-  await requestJson(federatedContext.request,'POST','/v1/trading/positions/'+euroTrade.value.position.id+'/close',token,
-    {accountId:euro,clientOrderId:'ci-eur-close'});
-  const resumed=await requestJson(federatedContext.request,'POST','/v1/trading/orders/market',token,
-    {accountId:euro,clientOrderId:'ci-eur-fx-recovered',symbol:'BTCUSD',side:'BUY',volume:'0.1'});
+  await tradingRequest(federatedContext.request,'POST','/v1/trading/positions/'+euroTrade.value.position.id+'/close',token,
+    {accountId:euro,clientOrderId:'ci-eur-close'},['BTCUSD','EURUSD']);
+  const resumed=await tradingRequest(federatedContext.request,'POST','/v1/trading/orders/market',token,
+    {accountId:euro,clientOrderId:'ci-eur-fx-recovered',symbol:'BTCUSD',side:'BUY',volume:'0.1'},['BTCUSD','EURUSD']);
   assert.equal(resumed.value.position.status,'OPEN');
-  await requestJson(federatedContext.request,'POST','/v1/trading/positions/'+resumed.value.position.id+'/close',token,
-    {accountId:euro,clientOrderId:'ci-eur-fx-recovered-close'});
+  await tradingRequest(federatedContext.request,'POST','/v1/trading/positions/'+resumed.value.position.id+'/close',token,
+    {accountId:euro,clientOrderId:'ci-eur-fx-recovered-close'},['BTCUSD','EURUSD']);
   record('real FX quote recovery restores trading');
   const value=await requestJson(federatedContext.request,'GET','/v1/trading/accounts/'+euro+'/valuation',token);
   assert.equal(value.value.valuationStatus,'LIVE');
   assert(Number(value.value.equity)>0);
   record('authenticated live valuation after all positions closed');
+  await assertUniqueExecutions(federatedContext.request,token);
+  record('all executed commands have exactly one persisted order and deal');
   assert.equal(pageErrors.length,0,'no uncaught browser exceptions');
   record('browser runtime without uncaught errors');
   await federatedContext.close();
