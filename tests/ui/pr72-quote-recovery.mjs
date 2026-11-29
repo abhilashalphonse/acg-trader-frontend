@@ -1,5 +1,6 @@
-// Recovery is deliberately restricted to an explicit, server-rejected QUOTE_STALE.
-// Timeouts, unknown responses and other HTTP failures must never cause a second trade.
+// Recovery is deliberately restricted to explicit pre-execution server rejections:
+// QUOTE_STALE and, only when a caller verifies a fresh conversion quote,
+// ACCOUNT_CURRENCY_CONVERSION_UNAVAILABLE. Transport ambiguity NEVER retries.
 export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now()) {
   const bid = Number(quote?.bid);
   const ask = Number(quote?.ask);
@@ -33,28 +34,42 @@ export async function waitForExecutableProviderQuote({
 }
 
 export async function withStaleQuoteRecovery({
-  send, waitForQuote, assertNoMutation, label,
+  send, waitForQuote, waitForFxQuote = null, assertNoMutation, label,
   timeoutMs = 60000, now = Date.now,
 }) {
   const deadline = now() + timeoutMs;
   let staleRejections = 0;
+  let fxRejections = 0;
   while (true) {
     // A transport timeout/exception is ambiguous: propagate it, NEVER resubmit.
     const result = await send();
     if (result.status === 200 || result.status === 201) {
-      return { ...result, staleRejections };
+      return { ...result, staleRejections, fxRejections };
     }
     const code = result.value?.error?.code || 'UNKNOWN';
-    if (result.status !== 503 || code !== 'QUOTE_STALE') {
+    const isStale = result.status === 503 && code === 'QUOTE_STALE';
+    const isUnavailableFx = result.status === 409
+      && code === 'ACCOUNT_CURRENCY_CONVERSION_UNAVAILABLE'
+      && typeof waitForFxQuote === 'function';
+    if (!isStale && !isUnavailableFx) {
       throw new Error(label + ' unexpected HTTP ' + result.status + ' (' + code + ')');
     }
-    // An explicit stale rejection from the audited backend is before mutation.
-    // Verify the authoritative trade history before retrying the same payload/key.
+    // This result is an explicit backend rejection, not a timeout or unknown
+    // transport outcome. Require ZERO persisted orders for the exact stable
+    // clientOrderId before allowing another attempt.
     await assertNoMutation();
-    if (now() >= deadline) {
-      throw new Error('BLOCKED: QUOTE_STALE recovery deadline exceeded for ' + label);
+    if (now() >= deadline || (isUnavailableFx && fxRejections >= 4)) {
+      throw new Error('BLOCKED: ' + code + ' recovery deadline exceeded for ' + label);
     }
-    await waitForQuote(deadline - now());
-    staleRejections += 1;
+    if (isStale) {
+      await waitForQuote(deadline - now());
+      staleRejections += 1;
+    } else {
+      // Never broaden the backend's 5-second FX freshness policy. The
+      // caller must observe a real provider quote that meets that tighter
+      // budget before retrying this identical payload and idempotency key.
+      await waitForFxQuote(deadline - now());
+      fxRejections += 1;
+    }
   }
 }

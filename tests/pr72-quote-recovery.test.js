@@ -86,6 +86,78 @@ test('does not retry non-stale 503, 409 or ambiguous network timeouts', async ()
   assert.equal(attempts, 1);
 });
 
+test('FX conversion 409 retries only after no persisted trade and a verified new FX quote', async () => {
+  let attempts = 0;
+  const events = [];
+  const result = await withStaleQuoteRecovery({
+    label: 'EUR market order',
+    send: async () => {
+      events.push('submit');
+      attempts++;
+      return attempts === 1
+        ? { status: 409, value: { error: { code: 'ACCOUNT_CURRENCY_CONVERSION_UNAVAILABLE' } } }
+        : { status: 201, value: { order: { id: 'eur-order' } } };
+    },
+    assertNoMutation: async () => events.push('zero persisted orders'),
+    waitForQuote: async () => { throw Error('not a stale instrument quote'); },
+    waitForFxQuote: async () => events.push('fresh EURUSD verified under 5 seconds'),
+  });
+  assert.deepEqual(events, [
+    'submit', 'zero persisted orders', 'fresh EURUSD verified under 5 seconds', 'submit',
+  ]);
+  assert.equal(result.fxRejections, 1);
+  assert.equal(result.staleRejections, 0);
+});
+
+test('a currency-conversion 409 without FX authorization must not retry', async () => {
+  let attempts = 0;
+  await assert.rejects(withStaleQuoteRecovery({
+    label: 'USD market order',
+    send: async () => {
+      attempts++;
+      return { status: 409, value: { error: { code: 'ACCOUNT_CURRENCY_CONVERSION_UNAVAILABLE' } } };
+    },
+    assertNoMutation: async () => { throw Error('must not look up history'); },
+    waitForQuote: async () => { throw Error('must not poll FX'); },
+  }), /ACCOUNT_CURRENCY_CONVERSION_UNAVAILABLE/);
+  assert.equal(attempts, 1);
+});
+
+test('FX conversion rejection cannot retry after an ambiguous persistence state', async () => {
+  let attempts = 0;
+  await assert.rejects(withStaleQuoteRecovery({
+    label: 'EUR close',
+    send: async () => {
+      attempts++;
+      return { status: 409, value: { error: { code: 'ACCOUNT_CURRENCY_CONVERSION_UNAVAILABLE' } } };
+    },
+    assertNoMutation: async () => { throw Error('potential persisted order'); },
+    waitForQuote: async () => {},
+    waitForFxQuote: async () => { throw Error('never retry after a mutation'); },
+  }), /potential persisted order/);
+  assert.equal(attempts, 1);
+});
+
+test('conversion rejection remains bounded even with repeatedly fresh FX reads', async () => {
+  let attempts = 0;
+  await assert.rejects(withStaleQuoteRecovery({
+    label: 'EUR market order',
+    send: async () => {
+      attempts++;
+      return { status: 409, value: { error: { code: 'ACCOUNT_CURRENCY_CONVERSION_UNAVAILABLE' } } };
+    },
+    assertNoMutation: async () => {},
+    waitForQuote: async () => {},
+    waitForFxQuote: async () => {},
+  }), /recovery deadline exceeded/);
+  assert.equal(attempts, 5);
+});
+
+test('FX quote must meet five-second conversion policy, not its looser instrument policy', () => {
+  assert.equal(isExecutableProviderQuote(quote({ symbol:'EURUSD', receivedAtMs:10000 }), 25000, 16000), true);
+  assert.equal(isExecutableProviderQuote(quote({ symbol:'EURUSD', receivedAtMs:10000 }), 2000, 16000), false);
+});
+
 test('stays bounded if live provider does not recover', async () => {
   let current = 0;
   let attempts = 0;
