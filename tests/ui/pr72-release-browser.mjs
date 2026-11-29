@@ -22,6 +22,10 @@ const report = { outcome:'FAIL', checks:[], browser:'Chrome', authPaths:[], prov
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const quoteAgeLimits = new Map();
 const executedCommands = [];
+// In the disposable paired backend, currency conversion uses
+// MARKET_DEFAULT_MAX_QUOTE_AGE_MS=5000; EURUSD's *instrument* policy is 25000.
+// Demand a more recent real provider quote and leave backend FX safety intact.
+const FX_CONVERSION_PREFLIGHT_AGE_MS = 2000;
 
 async function requestJson(request, method, path, token, data, accepted=[200,201]) {
   const response = await request.fetch(api + path, {
@@ -56,6 +60,14 @@ async function freshQuote(request, symbol, timeout=60000) {
     symbol, maxQuoteAgeMs, timeoutMs: timeout,
   });
 }
+async function freshConversionQuote(request, timeoutMs=60000) {
+  return waitForExecutableProviderQuote({
+    getQuote: symbol => quote(request, symbol),
+    symbol:'EURUSD',
+    maxQuoteAgeMs: FX_CONVERSION_PREFLIGHT_AGE_MS,
+    timeoutMs,
+  });
+}
 // Read all pages. A partial history cannot prove an order/deal was not duplicated.
 async function tradingHistory(request, token, accountId, kind) {
   const items = [];
@@ -82,14 +94,24 @@ async function tradingRequest(request, method, path, token, data, symbols) {
     'A stable clientOrderId is required for retryable trading commands');
   assert(Array.isArray(symbols) && symbols.length > 0, 'Require a symbol for quote recovery');
   const label = method + ' ' + path.replace(/\/[0-9a-f]{24}/ig, '/:id');
+  const needsEurConversion = data.accountId === privateData.accounts.eur
+    && symbols.includes('EURUSD');
+  // The backend converter is stricter than the instrument quote freshness
+  // contract. A reference quote aged 6-24 seconds is not executable FX.
+  if (needsEurConversion) await freshConversionQuote(request);
   // The payload and clientOrderId remain byte-for-byte identical on every attempt.
   const result = await withStaleQuoteRecovery({
     label,
     send: async () => {
-      const { response, value } = await requestJson(request, method, path, token, data, [200, 201, 503]);
+      const { response, value } = await requestJson(request, method, path, token, data, [200, 201, 409, 503]);
       return { status: response.status(), response, value };
     },
     assertNoMutation: () => assertNoOrderForKey(request, token, data.accountId, data.clientOrderId),
+    // Only the isolated EUR-account test can recover this explicit 409.
+    // The real provider must satisfy the stricter 5-second backend converter.
+    waitForFxQuote: needsEurConversion
+      ? remaining => freshConversionQuote(request, remaining)
+      : null,
     waitForQuote: async remaining => {
       const deadline = Date.now() + remaining;
       for (const symbol of symbols) {
@@ -103,6 +125,7 @@ async function tradingRequest(request, method, path, token, data, symbols) {
   executedCommands.push({ accountId: data.accountId, key: data.clientOrderId,
     orderId: result.value.order.id, dealId: result.value.deal.id });
   if (result.staleRejections) record('stale quote safely recovered for ' + data.clientOrderId);
+  if (result.fxRejections) record('verified live EURUSD conversion recovered for ' + data.clientOrderId);
   return { response: result.response, value: result.value };
 }
 async function assertUniqueExecutions(request, token) {
