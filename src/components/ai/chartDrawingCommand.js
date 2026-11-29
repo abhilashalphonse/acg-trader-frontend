@@ -1,3 +1,4 @@
+import {classicalDrawingCommand} from './classicalDrawingCommands.js';
 import {marketStructureCommand} from './marketStructureCommands.js';
 // Explicit direct-user chart-only intent. Never parse assistant output,
 // quotations, external notes, financial instructions or streamed text.
@@ -16,7 +17,7 @@ export function chartDrawingCommand(question){
  if(one(FVG).test(q))return 'FVG';
  if(pair(LIQ,FVG).test(q))return 'LIQUIDITY_THEN_FVG';
  if(pair(FVG,LIQ).test(q))return 'FVG_THEN_LIQUIDITY';
- return marketStructureCommand(q);
+ return marketStructureCommand(q)??classicalDrawingCommand(q);
 }
 export function verifiedDrawingResponse(value,{request,symbol,timeframe,command}){
  if(value?.contractVersion!=='restricted-pilot-v1'||value.mode!=='WORKSPACE_CHAT'||value.executionAllowed!==false||

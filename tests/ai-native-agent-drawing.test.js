@@ -331,3 +331,22 @@ test('selected generic annotation can be styled and deleted; order blocks are no
  assert.equal(preview.state,'CONFIRM_REQUIRED');
  assert.equal((await f.e.confirmDeletion({request:{...request,drawingRevision:getDrawingSnapshot(symbol).revision},preview,selection,readSelection:()=>selection})).state,'DELETED');
 });
+
+test('parallel channel pair uses one native batch and one undo; offscreen boundary leaves both unchanged',async()=>{
+ const f=fixture('CHANNEL8C3'),symbol=f.request.workspace.symbol,before=getDrawingSnapshot(symbol);
+ const t=closed/1000;
+ const shapes=[{type:'trendline',kind:'CHANNEL',a:{time:t-600,price:90},b:{time:t-300,price:95},label:'Ascending channel lower'},
+  {type:'trendline',kind:'CHANNEL',a:{time:t-600,price:110},b:{time:t-300,price:115},label:'Ascending channel upper'}];
+ f.receipt.actions=shapes.map((geometry,i)=>{const id='draw_'+String(i+1).repeat(32);return {geometry,sourceId:id,drawingKey:id,sourceTimeframe:'5m'};});
+ const transform=f.coordinateApi.toScreen;
+ f.coordinateApi.toScreen=p=>p.price===115?{x:999,y:10}:transform(p);
+ assert.equal((await f.e.execute(f)).state,'OFFSCREEN');
+ assert.equal(getDrawingSnapshot(symbol),before);
+ f.coordinateApi.toScreen=transform;
+ const applied=await f.e.execute(f);assert.equal(applied.state,'VERIFIED');assert.equal(applied.count,2);
+ const after=getDrawingSnapshot(symbol);
+ assert.equal(after.revision,before.revision+1);
+ assert.deepEqual(after.present.map(d=>[d.aiKind,d.text,d.a,d.b]),shapes.map(g=>[g.kind,g.label,g.a,g.b]));
+ assert.deepEqual(f.e.undoLastBatch(),{state:'UNDONE',count:2});
+ assert.deepEqual(getDrawingSnapshot(symbol).present,before.present);
+});
