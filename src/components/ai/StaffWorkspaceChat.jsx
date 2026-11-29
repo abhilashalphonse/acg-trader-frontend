@@ -1,3 +1,4 @@
+import {marketStructureDescription} from './marketStructureCommands.js';
 import React,{useEffect,useRef,useState} from 'react';
 import {ArrowUp,Square,Sparkles,Copy,Check,LoaderCircle,ChartNoAxesCombined,Crosshair,Layers,ShieldCheck,ArrowUpRight,ThumbsUp,ThumbsDown,RefreshCw,MessageCircle,AlignLeft} from 'lucide-react';
 import {apiRequest} from '../../api/client.js';
@@ -202,11 +203,12 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
         if(!verified){setNotice('Chart context changed. No drawings applied.');return;}
         let text;
         const combined=drawingCommand.includes('_THEN_');
-        if(verified.state==='EMPTY')text='No eligible '+(combined?'liquidity levels or fair value gaps':drawingCommand==='FVG'?'fair value gaps':'liquidity levels')+' were found in the visible chart candles.';
+        const structureDescription=marketStructureDescription(drawingCommand);
+        if(verified.state==='EMPTY')text='No eligible '+(structureDescription??(combined?'liquidity levels or fair value gaps':drawingCommand==='FVG'?'fair value gaps':'liquidity levels'))+' were found in the visible chart candles.';
         else{
           setProgress('DRAWING');
           const outcome=await drawingPort.execute({request:drawingRequest,receipt:verified.receipt,signal:controller.signal});
-          if(outcome.state==='VERIFIED')text='Marked '+outcome.count+' '+(combined?'liquidity/FVG drawing(s)':drawingCommand==='FVG'?'fair value gap zone(s)':'liquidity level(s)')+' on your '+chart.symbol+' '+chart.timeframe+' chart. You can edit or undo them using the chart tools.';
+          if(outcome.state==='VERIFIED')text='Marked '+outcome.count+' '+(structureDescription??(combined?'liquidity/FVG drawing(s)':drawingCommand==='FVG'?'fair value gap zone(s)':'liquidity level(s)'))+' on your '+chart.symbol+' '+chart.timeframe+' chart. You can edit or undo them using the chart tools.';
           else if(outcome.state==='NO_CHANGES'||outcome.state==='ALREADY_APPLIED')text='These drawings are already present. Existing drawings and manual edits were preserved.';
           else{if(!controller.signal.aborted)setNotice(outcome.state==='OFFSCREEN'?'The chart moved while drawing. Adjust the view and try again.':outcome.state==='FAILED_UNCERTAIN'||outcome.state==='RECOVERY_REQUIRED'?'Drawing result could not be verified. AI drawing actions are paused for this symbol until you reload. Inspect your chart first.':outcome.state==='FAILED_NO_COMMIT'?'Drawing was not applied. No automatic retry.':'Chart changed or the drawing operation was stopped. No new action was committed.');return;}
         }

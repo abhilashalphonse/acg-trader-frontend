@@ -11,6 +11,7 @@ on:
       - 'tests/ui/ai-native-chat.mjs'
       - 'tests/ui/ai-agent-drawing.mjs'
       - 'tests/ui/ai-mobile-agent-drawing.mjs'
+      - 'tests/ui/ai-native-market-structure.mjs'
       - 'src/v4PositionsAuditMain.jsx'
       - '.github/workflows/ai-native-chat.yml'
   workflow_dispatch:
@@ -38,6 +39,7 @@ jobs:
       - run: node tests/ui/ai-native-chat.mjs
       - run: node tests/ui/ai-agent-drawing.mjs
       - run: node tests/ui/ai-mobile-agent-drawing.mjs
+      - run: node tests/ui/ai-native-market-structure.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
