@@ -236,8 +236,18 @@ try {
   executedCommands.push({accountId:privateData.accounts.secondary,key:uiExecution.order.clientOrderId,
     orderId:uiExecution.order.id,dealId:uiExecution.deal.id});
   record('V4 ticket Buy button executes through authenticated backend');
+  // V4 can execute the selected chart instrument, not necessarily BTCUSD.
+  const uiSymbol = String(uiPosition.symbol || '').toUpperCase();
+  assert(uiSymbol, 'UI fill must expose its actual execution symbol');
+  if (!quoteAgeLimits.has(uiSymbol)) {
+    const uiContract = (await requestJson(federatedContext.request,'GET',
+      '/v1/instruments/'+encodeURIComponent(uiSymbol),token)).value.instrument;
+    const age = Number(uiContract.maxQuoteAgeMs || 5000);
+    assert(Number.isFinite(age) && age > 0, 'UI instrument quote age contract must be valid');
+    quoteAgeLimits.set(uiSymbol, age);
+  }
   await tradingRequest(federatedContext.request,'POST','/v1/trading/positions/'+uiPosition.id+'/close',token,
-    {accountId:privateData.accounts.secondary,clientOrderId:'ci-ui-close'},['BTCUSD']);
+    {accountId:privateData.accounts.secondary,clientOrderId:'ci-ui-close'},[uiSymbol]);
 
   const first=await tradingRequest(federatedContext.request,'POST','/v1/trading/orders/market',token,
     {accountId:acc,clientOrderId:'ci-market-primary',symbol:'BTCUSD',side:'BUY',volume:'0.1'},['BTCUSD']);
