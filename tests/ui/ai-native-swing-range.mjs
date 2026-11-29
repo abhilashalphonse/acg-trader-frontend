@@ -59,10 +59,10 @@ try{
   // TradingChart schedules resize settling at 60/180/360 ms.
   await page.waitForTimeout(450);
   const shape=(kind,type,i,j,upper,lower,label)=>({kind,type,i:i+prefixLength,j:j+prefixLength,upper,lower,label});
-  const origin=bearish?120:100,terminal=bearish?100:120;
+  const swingOrigin=bearish?120:100,swingTerminal=bearish?100:120;
   const direction=bearish?'Bearish':'Bullish';
   const cases=[
-   ['Draw Fibonacci retracement','Marked 1 Fibonacci retracement drawings',[shape('FIBONACCI','fibonacci',1,4,origin,terminal,direction+' Fibonacci')]],
+   ['Draw Fibonacci retracement','Marked 1 Fibonacci retracement drawings',[shape('FIBONACCI','fibonacci',1,4,swingOrigin,swingTerminal,direction+' Fibonacci')]],
    ['Draw premium and discount zones','Marked 3 premium/discount range drawings',[shape('PREMIUM','rectangle',1,7,120,110,'Premium zone'),shape('DISCOUNT','rectangle',1,7,110,100,'Discount zone'),shape('EQUILIBRIUM','hline',1,1,110,110,'Equilibrium 50%')]],
    ['Draw equilibrium level','Marked 1 equilibrium levels',[shape('EQUILIBRIUM','hline',1,1,110,110,'Equilibrium 50%')]],
    ['Mark swing range','Marked 1 swing ranges',[shape('SWING_RANGE','rectangle',1,7,120,100,direction+' swing range')]]
@@ -88,7 +88,7 @@ try{
      for(const ratio of [0,0.236,0.382,0.5,0.618,0.786,1]){
       const level=page.locator('[data-ai-fibonacci-level="'+ratio+'"]');
       const p=Number(await level.getAttribute('data-ai-fibonacci-price'));
-      assert.ok(Math.abs(p-(scale(terminal)+(scale(origin)-scale(terminal))*ratio))<1e-10,'retracement '+ratio);
+      assert.ok(Math.abs(p-(scale(swingTerminal)+(scale(swingOrigin)-scale(swingTerminal))*ratio))<1e-10,'retracement '+ratio);
       assert.ok((await level.textContent()).includes(Math.round(ratio*1000)/10+'%'));
      }
     }else{
