@@ -112,7 +112,7 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
     try{
       const outcome=await pending.port.confirmDeletion({preview:pending.preview,request,signal:controller.signal});
       if(parent.signal.aborted)return;
-      const text=outcome.state==='DELETED'?'Deleted '+outcome.count+' confirmed AI drawing'+(outcome.count===1?'':'s')+'. You can undo this deletion.':
+      const text=outcome.state==='DELETED'?(outcome.count===1?'Deleted the confirmed AI drawing. You can undo this deletion.':'Deleted '+outcome.count+' confirmed AI drawings. You can undo this deletion.'):
         outcome.state==='FAILED_UNCERTAIN'||outcome.state==='RECOVERY_REQUIRED'?'Deletion could not be verified. AI drawing actions are paused for this symbol until you reload. Inspect the chart first.':
         'Deletion stopped or the confirmation is no longer valid. No automatic retry.';
       setMessages(m=>[...m,{id:crypto.randomUUID(),role:'assistant',text,action:true,context:{market:true,account:false}}]);
@@ -143,7 +143,7 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
       if(outcome?.state==='CONFIRM_REQUIRED'){
         setPendingDelete({port,preview:outcome,parent});setNotice('');setDraft('');
         setMessages(m=>[...m,{id:crypto.randomUUID(),role:'user',text:question}]);
-      }else setNotice(outcome?.state==='AMBIGUOUS_TARGET'?'More than one drawing matches. Select the intended drawing first.':outcome?.state==='PROTECTED_TARGET'?'One or more target drawings are protected. Nothing was removed.':outcome?.state==='LIMIT_EXCEEDED'?'This request exceeds the eight-drawing confirmation limit. Nothing was removed.':outcome?.state==='RECOVERY_REQUIRED'?'AI drawing actions are paused for this symbol until you reload.':'No eligible drawing found in the active chart. No drawing was removed.');
+      }else setNotice(outcome?.state==='AMBIGUOUS_TARGET'?'More than one drawing matches. Select the intended drawing first.':outcome?.state==='PROTECTED_TARGET'?'That drawing is protected and cannot be deleted by AI.':outcome?.state==='LIMIT_EXCEEDED'?'This request exceeds the eight-drawing confirmation limit. Nothing was removed.':outcome?.state==='RECOVERY_REQUIRED'?'AI drawing actions are paused for this symbol until you reload.':'No eligible drawing found in the active chart. No drawing was removed.');
       return;
     }
     const inspectionCommand=!regenerateId&&consent.chartDrawingEnabled===true&&agentDrawingPort?drawingInspectionCommand(question):null;
