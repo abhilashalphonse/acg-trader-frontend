@@ -12,7 +12,7 @@ const kinds=Object.freeze({
  LIQUIDITY:['hline'],FVG:['rectangle'],ORDER_BLOCK:['rectangle'],SUPPLY:['rectangle'],DEMAND:['rectangle'],
  BOS:['trendline','hline'],CHOCH:['trendline','hline'],MSS:['trendline','hline'],SWEEP:['trendline','hline','text'],
  SUPPORT:['hline'],RESISTANCE:['hline'],TRENDLINE:['trendline','ray','extended-line'],CHANNEL:['trendline'],
- FIBONACCI:['fibonacci'],PREMIUM:['rectangle'],DISCOUNT:['rectangle'],EQUILIBRIUM:['hline'],
+ FIBONACCI:['fibonacci'],PREMIUM:['rectangle'],DISCOUNT:['rectangle'],EQUILIBRIUM:['hline'],SWING_RANGE:['rectangle'],
  RISK_REWARD:['long-position','short-position'],ANNOTATION:['text']
 });
 export const isNativeAnnotationType=type=>types.has(type);
