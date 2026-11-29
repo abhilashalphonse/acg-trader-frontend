@@ -1,0 +1,101 @@
+/* Standalone ACG Trader auth — visual language shared with the V6 prism landing.
+   Scoped to .acg-auth; deliberately does not change the trading terminal. */
+.acg-auth{--auth-bg:#030405;--auth-fg:#f5f5f6;--auth-muted:#989ca4;--auth-line:#303239;--auth-blue:#195be1;min-height:100dvh;background:var(--auth-bg);color:var(--auth-fg);font-family:Inter,"Segoe UI",system-ui,-apple-system,sans-serif;position:relative;isolation:isolate;overflow:hidden}
+.acg-auth *{box-sizing:border-box}
+.acg-auth a{color:inherit;text-decoration:none}
+.acg-auth a:hover{text-decoration:none}
+.acg-auth button,.acg-auth input{font:inherit}
+.acg-auth button{cursor:pointer}
+.acg-auth button:disabled{cursor:not-allowed;opacity:.48}
+.acg-auth :focus-visible{outline:2px solid #95b4ff;outline-offset:3px}
+.acg-auth-prism{position:absolute;inset:0;z-index:-2;pointer-events:none;background-image:url('/media/acg-prism-static.svg');background-repeat:no-repeat;background-position:50% 45%;background-size:cover;opacity:.67}
+.acg-auth-shade{position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(0,0,0,.48) 0%,rgba(0,0,0,.72) 31%,rgba(0,0,0,.90) 58%,rgba(0,0,0,.79) 100%),linear-gradient(180deg,#000 0%,transparent 20%,transparent 70%,#000 100%)}
+.acg-auth-header{max-width:1320px;min-height:88px;margin:0 auto;padding:22px 42px;display:flex;align-items:center;justify-content:space-between;gap:24px;position:relative;z-index:1}
+.acg-auth-logo{display:flex;align-items:center;flex:none;width:174px}
+.acg-auth-logo img{display:block;width:100%;height:auto;max-height:48px;object-fit:contain;object-position:left center}
+.acg-auth-links{display:flex;align-items:center;justify-content:flex-end;gap:24px;font-size:13px;font-weight:600;letter-spacing:-.02em}
+.acg-auth-link-muted{color:#c1c3c8!important;transition:color .2s}
+.acg-auth-link-muted:hover{color:#fff!important}
+.acg-auth-connect{display:inline-flex;align-items:center;gap:8px;padding:13px 21px;border:1px solid #55565c;border-radius:999px;background:#0d0d10b5;transition:background .2s,border .2s}
+.acg-auth-connect:hover{background:#1c1d22;border-color:#999}
+.acg-auth-layout{width:100%;max-width:1210px;min-height:calc(100dvh - 156px);margin:0 auto;padding:45px 42px 82px;display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,448px);align-items:center;gap:clamp(55px,8vw,140px);position:relative;z-index:1}
+.acg-auth-story{align-self:center;padding-bottom:18px;max-width:620px}
+.acg-auth-eyebrow{display:flex;align-items:center;gap:12px;color:#dadbe0;font-size:11px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;margin:0 0 28px}
+.acg-auth-eyebrow::before{content:'';height:1px;width:30px;background:#bec0c7}
+.acg-auth-story h1{font-size:clamp(55px,6vw,92px);font-weight:670;letter-spacing:-.086em;line-height:.97;margin:0;max-width:670px}
+.acg-auth-story h1 span{color:#a0a2aa}
+.acg-auth-lead{max-width:465px;color:#c3c4cb;font-size:16px;line-height:1.7;margin:28px 0 0;letter-spacing:-.02em}
+.acg-auth-metadata{display:flex;flex-wrap:wrap;gap:10px;margin-top:34px}
+.acg-auth-tag{display:inline-flex;align-items:center;gap:9px;padding:11px 14px;border:1px solid #383a40;border-radius:999px;background:rgba(10,11,14,.64);font-size:11px;font-weight:610;color:#dadce1;white-space:nowrap}
+.acg-auth-tag svg{color:#c8cbda}
+.acg-auth-note{max-width:420px;color:#858994;font-size:11px;line-height:1.75;margin-top:32px}
+.acg-auth-note a{color:#e7e9ed;text-decoration:underline;text-underline-offset:3px}
+.acg-auth-panel{min-width:0;background:rgba(11,12,15,.91);border:1px solid rgba(124,128,140,.30);border-radius:23px;padding:40px;box-shadow:0 36px 110px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.045);backdrop-filter:blur(22px)}
+.acg-auth-panel-eyebrow{margin:0 0 11px;font-size:10px;font-weight:750;color:#9296a1;letter-spacing:.16em;text-transform:uppercase}
+.acg-auth-panel h2{font-size:clamp(29px,3vw,39px);line-height:1.07;letter-spacing:-.06em;font-weight:680;margin:0}
+.acg-auth-panel-copy{font-size:13px;line-height:1.65;color:#a2a5af;margin:13px 0 26px}
+.acg-auth-form{display:flex;flex-direction:column;gap:17px}
+.acg-auth-field{display:flex;flex-direction:column;gap:9px}
+.acg-auth-field span{font-size:12px;font-weight:650;color:#d1d3da}
+.acg-auth-input{display:block;width:100%;height:52px;border-radius:11px;border:1px solid #3c3e46;background:rgba(5,6,8,.94);color:#fff;padding:0 16px;font-size:15px;outline:0;transition:border .16s,box-shadow .16s}
+.acg-auth-input::placeholder{color:#777b86}
+.acg-auth-input:focus{border-color:#8c9bc6;box-shadow:0 0 0 3px rgba(25,91,225,.18)}
+.acg-auth-input:focus-visible{outline:0}
+.acg-auth-button{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border:1px solid transparent;border-radius:999px;background:#f4f4f6;color:#0c0c0e;font-size:13px;font-weight:730;transition:transform .18s,background .18s,border-color .18s}
+.acg-auth-button:hover:not(:disabled){background:#fff;transform:translateY(-1px)}
+.acg-auth-button--secondary{background:transparent;color:#eff0f4;border-color:#555862}
+.acg-auth-button--secondary:hover:not(:disabled){background:#202126;border-color:#858992}
+.acg-auth-separator{display:flex;align-items:center;gap:14px;margin:3px 0;color:#858995;font-size:10px;letter-spacing:.12em;font-weight:700}
+.acg-auth-separator::before,.acg-auth-separator::after{content:'';flex:1;height:1px;background:#32343c}
+.acg-auth-actions{text-align:center;font-size:12px;line-height:1.7;color:#a4a7b0;margin-top:5px}
+.acg-auth-actions button{border:0;background:none;color:#f7f8f9;padding:0;text-decoration:underline;text-underline-offset:4px;font-size:inherit;font-weight:650}
+.acg-auth-actions button:hover{color:#b7c9ff}
+.acg-auth-actions p{margin:9px 0 0}
+.acg-auth-error{border:1px solid rgba(231,117,120,.37);border-radius:11px;background:rgba(147,43,52,.12);padding:12px 14px;font-size:12px;line-height:1.5;color:#ffc9ca;margin:0}
+.acg-auth-status{display:flex;flex-direction:column;align-items:flex-start;gap:18px}
+.acg-auth-status h2{margin:0}
+.acg-auth-status p{color:#b1b4bd;font-size:13px;line-height:1.7;margin:0}
+.acg-auth-status-icon{display:flex;align-items:center;justify-content:center;width:49px;height:49px;border:1px solid #474b54;border-radius:14px;background:#191b20;color:#e3e5e9}
+.acg-auth-status-actions{width:100%;display:flex;flex-direction:column;gap:11px;margin-top:8px}
+.acg-auth-back{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:100%;color:#aeb1ba;font-size:12px;margin-top:22px}
+.acg-auth-back:hover{color:#fff}
+.acg-auth-footer{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:0 42px 25px;display:flex;align-items:center;justify-content:space-between;gap:22px;color:#7f828a;font-size:11px;line-height:1.6}
+.acg-auth-fineprint{font-size:11px;line-height:1.6;color:#858995}
+.acg-auth-panel-form-note{color:#878b95;font-size:11px;line-height:1.6;margin:0 0 2px}
+@media(max-width:1050px){
+ .acg-auth-layout{grid-template-columns:minmax(0,1fr) minmax(335px,425px);gap:40px}
+ .acg-auth-story h1{font-size:clamp(47px,6.7vw,72px)}
+ .acg-auth-panel{padding:32px}
+}
+@media(max-width:760px){
+ .acg-auth-header{padding:19px 22px;min-height:76px}
+ .acg-auth-logo{width:150px}
+ .acg-auth-links{gap:12px}
+ .acg-auth-connect{padding:11px 14px;font-size:11px}
+ .acg-auth-link-muted{font-size:11px}
+ .acg-auth-prism{background-image:url('/media/acg-prism-static-mobile.svg');background-position:50% 11%;background-size:100% auto;opacity:.42}
+ .acg-auth-shade{background:linear-gradient(180deg,#000 0%,rgba(0,0,0,.70) 19%,rgba(0,0,0,.88) 41%,#000 96%)}
+ .acg-auth-layout{min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:28px;padding:28px 22px 55px}
+ .acg-auth-story{max-width:none;padding-bottom:0}
+ .acg-auth-eyebrow{margin-bottom:16px;font-size:10px}
+ .acg-auth-story h1{font-size:clamp(45px,11vw,69px);max-width:500px}
+ .acg-auth-lead{margin-top:17px;font-size:13px;line-height:1.6;max-width:430px}
+ .acg-auth-metadata{margin-top:18px}
+ .acg-auth-tag{font-size:10px;padding:8px 10px}
+ .acg-auth-note{display:none}
+ .acg-auth-panel{width:100%;max-width:500px;align-self:center;padding:29px 24px;border-radius:21px;background:rgba(11,12,15,.94)}
+ .acg-auth-footer{padding:0 22px 25px;display:block;font-size:10px}
+}
+@media(max-width:390px){
+ .acg-auth-header{padding-inline:17px}
+ .acg-auth-layout{padding-inline:16px}
+ .acg-auth-story h1{font-size:clamp(42px,11vw,48px)}
+ .acg-auth-panel{padding:26px 19px}
+ .acg-auth-links{gap:8px}
+ .acg-auth-connect{padding:10px 12px}
+ .acg-auth-logo{width:140px}
+ .acg-auth-tag:last-child{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .acg-auth *, .acg-auth *::before,.acg-auth *::after{transition:none!important}
+}
