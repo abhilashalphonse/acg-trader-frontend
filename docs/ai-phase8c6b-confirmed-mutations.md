@@ -1,0 +1,6 @@
+# Phase 8C.6B — confirmed drawing management, first increment
+
+- Semantic deletion by name and explicit bulk AI-only deletion on the current symbol/timeframe. Up to eight exact targets. Manual drawings are excluded from bulk matching; any matching protected, locked or foreign-source AI drawing blocks the entire transaction. A channel may only be removed through explicit bulk channel intent. Confirmation lists every target and its price; expires in 30 seconds. Selection, ownership epoch, drawing revision, exact targets and viewport are rechecked before the single native commit. Cancel and Undo remain atomic.
+- Selected standalone AI trendline extension/shortening by explicit candle count, or extension to latest closed candle, preserves original slope and validates endpoint geometry and visible chart bounds. No guessing a selection or modifying a channel boundary.
+- No provider generation, trade execution or new authority. Sequential replacement (remove then draw) remains intentionally unsupported until a joint preview can bind both removals and new geometry in one transaction.
+- Unit tests cover exact target set, manual preservation, stale confirmation, protected targets, slope and undo. Mounted desktop/mobile tests cover bulk confirmation, cancel, native mutation and undo. All applicable checks required before merge.

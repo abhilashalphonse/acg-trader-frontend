@@ -112,7 +112,7 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
     try{
       const outcome=await pending.port.confirmDeletion({preview:pending.preview,request,signal:controller.signal});
       if(parent.signal.aborted)return;
-      const text=outcome.state==='DELETED'?'Deleted the confirmed AI drawing. You can undo this deletion.':
+      const text=outcome.state==='DELETED'?'Deleted '+outcome.count+' confirmed AI drawing'+(outcome.count===1?'':'s')+'. You can undo this deletion.':
         outcome.state==='FAILED_UNCERTAIN'||outcome.state==='RECOVERY_REQUIRED'?'Deletion could not be verified. AI drawing actions are paused for this symbol until you reload. Inspect the chart first.':
         'Deletion stopped or the confirmation is no longer valid. No automatic retry.';
       setMessages(m=>[...m,{id:crypto.randomUUID(),role:'assistant',text,action:true,context:{market:true,account:false}}]);
@@ -143,7 +143,7 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
       if(outcome?.state==='CONFIRM_REQUIRED'){
         setPendingDelete({port,preview:outcome,parent});setNotice('');setDraft('');
         setMessages(m=>[...m,{id:crypto.randomUUID(),role:'user',text:question}]);
-      }else setNotice(outcome?.state==='AMBIGUOUS_TARGET'?'More than one drawing matches. Select the intended drawing first.':outcome?.state==='PROTECTED_TARGET'?'That drawing is protected and cannot be deleted by AI.':outcome?.state==='RECOVERY_REQUIRED'?'AI drawing actions are paused for this symbol until you reload.':'No eligible drawing found in the active chart. No drawing was removed.');
+      }else setNotice(outcome?.state==='AMBIGUOUS_TARGET'?'More than one drawing matches. Select the intended drawing first.':outcome?.state==='PROTECTED_TARGET'?'One or more target drawings are protected. Nothing was removed.':outcome?.state==='LIMIT_EXCEEDED'?'This request exceeds the eight-drawing confirmation limit. Nothing was removed.':outcome?.state==='RECOVERY_REQUIRED'?'AI drawing actions are paused for this symbol until you reload.':'No eligible drawing found in the active chart. No drawing was removed.');
       return;
     }
     const inspectionCommand=!regenerateId&&consent.chartDrawingEnabled===true&&agentDrawingPort?drawingInspectionCommand(question):null;
@@ -284,7 +284,8 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
       {busy&&!preview&&<div className="aic-answer-heading aic-analysis-loading"><LoaderCircle size={14}/> {progress==='DRAWING'?'Drawing on chart…':progress==='CONTEXT'?'Reading workspace…':progress==='GENERATING'?'Generating response…':'Thinking…'}</div>}
       {pendingDelete&&<div className="aic-workspace-message aic-assistant-message" role="group" aria-label="Confirm drawing deletion">
         <div className="aic-answer-heading"><strong>Confirm deletion</strong></div>
-        <p>Remove one AI {pendingDelete.preview.type==='rectangle'?'FVG rectangle':'liquidity line'} on {pendingDelete.preview.symbol} {pendingDelete.preview.timeframe} at {pendingDelete.preview.lower==null?pendingDelete.preview.price:pendingDelete.preview.lower+' – '+pendingDelete.preview.price}? Other drawings will remain unchanged.</p>
+        <p>Remove {pendingDelete.preview.count} verified AI drawing{pendingDelete.preview.count===1?'':'s'} on {pendingDelete.preview.symbol} {pendingDelete.preview.timeframe}? Other drawings will remain unchanged.</p>
+         <ul>{pendingDelete.preview.items.map(item=><li key={item.id}>{(item.kind??item.type).replaceAll('_',' ')} · {item.price}{item.otherPrice==null?'':' – '+item.otherPrice}</li>)}</ul>
         <div className="aic-followups"><button type="button" onClick={()=>void confirmDelete()}>Confirm deletion</button><button type="button" onClick={cancelDelete}>Cancel deletion</button></div>
         <p className="aic-answer-context">Expires after 30 seconds. Chart interaction invalidates confirmation.</p>
       </div>}

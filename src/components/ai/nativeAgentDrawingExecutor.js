@@ -150,9 +150,10 @@ export function createNativeAgentDrawingExecutor({workspace,coordinateApi,cursor
   const before=getDrawingSnapshot(chart.symbol);
   const resolved=resolveDrawingDeletion({question,workspace:chart,snapshot:before,selection});
   if(resolved.state!=='READY')return result(resolved.state);
-  const current=resolved.current;
-  const preview=Object.freeze({state:'CONFIRM_REQUIRED',symbol:chart.symbol,timeframe:canonicalDrawingTimeframe(chart.timeframe),type:current.type,price:current.a.price,lower:current.type==='rectangle'?current.b.price:null,expiresAtMs:now()+30000});
-  pendingDeletion={epoch:drawingOwnershipEpoch(),preview,before,baseline:exact(before.present),question,selection:structuredClone(selection),targetId:current.id,target:exact(current)};
+  const current=resolved.current,targets=resolved.currents;
+  const items=targets.map(d=>Object.freeze({id:d.id,type:d.type,kind:d.aiKind??null,price:d.a.price,otherPrice:d.type==='rectangle'?d.b.price:null}));
+  const preview=Object.freeze({state:'CONFIRM_REQUIRED',symbol:chart.symbol,timeframe:canonicalDrawingTimeframe(chart.timeframe),type:current.type,price:current.a.price,lower:current.type==='rectangle'?current.b.price:null,count:targets.length,bulk:resolved.command.bulk===true,label:resolved.command.label??null,items:Object.freeze(items),expiresAtMs:now()+30000});
+  pendingDeletion={epoch:drawingOwnershipEpoch(),preview,before,baseline:exact(before.present),question,selection:structuredClone(selection),targets:exact(targets)};
   return preview;
  }
  async function confirmDeletion({preview,request,selection,readSelection,signal}={}){
@@ -175,19 +176,21 @@ export function createNativeAgentDrawingExecutor({workspace,coordinateApi,cursor
   const planned=deletion?resolveDrawingDeletion({question,workspace:chart,snapshot:before,selection}):planDrawingEdit({question,workspace:chart,snapshot:before,selection,latestClosedAtMs:request.latestClosedAtMs,now:now()});
   if(planned.state!=='READY')return result(planned.state);
   const {current,edited,command}=planned;
-  if(deletion&&(deletion.before!==before||deletion.targetId!==current.id||deletion.target!==exact(current)||now()>=deletion.preview.expiresAtMs))return result('STALE');
-  const oldPath=points(current),newPath=deletion?oldPath:points(edited);
-  if(!oldPath||!newPath)return result('OFFSCREEN');
-  const next=deletion?before.present.filter(d=>d.id!==current.id):before.present.map(d=>d.id===current.id?edited:d),expected=exact(next);
+  const targets=deletion?planned.currents:[current];
+  if(deletion&&(deletion.before!==before||deletion.targets!==exact(targets)||now()>=deletion.preview.expiresAtMs))return result('STALE');
+  const oldPaths=targets.map(points),newPath=deletion?null:points(edited);
+  if(oldPaths.some(p=>!p)||(!deletion&&!newPath))return result('OFFSCREEN');
+  const targetIds=new Set(targets.map(d=>d.id));
+  const next=deletion?before.present.filter(d=>!targetIds.has(d.id)):before.present.map(d=>d.id===current.id?edited:d),expected=exact(next);
   const op={epoch:drawingOwnershipEpoch(),cancelled:false,token:null,lastPoint:null,committed:false,writeStarted:false};active=op;
   const abort=()=>{if(active===op)stop();};
   signal?.addEventListener?.('abort',abort,{once:true});
   const stillValid=()=>executeCheck(request,receipt,signal,op)&&getDrawingSnapshot(chart.symbol)===before&&
-    (!command.selected&&!deletion||exact(readSelection())===exact(selection))&&drawingOwnership(chart.symbol,current)==='VERIFIED_AI'&&samePath(oldPath,points(current))&&
+    (!command.selected&&!deletion||exact(readSelection())===exact(selection))&&targets.every((d,i)=>drawingOwnership(chart.symbol,d)==='VERIFIED_AI'&&samePath(oldPaths[i],points(d)))&&
     (deletion?now()<deletion.preview.expiresAtMs:samePath(newPath,points(edited)));
   try{
    if(!stillValid())return result('STALE');
-   for(const p of deletion?oldPath:[...oldPath,...newPath]){
+   for(const p of deletion?oldPaths.flat():[...oldPaths[0],...newPath]){
     if(!op.token){op.token=cursor.start(p);if(!op.token)return result('STOPPED');if(!await cursor.move(op.token,p,{durationMs:100}))return result('STOPPED');}
     else if(!await cursor.move(op.token,p,{durationMs:travelMs(op.lastPoint,p)}))return result('STOPPED');
     op.lastPoint=p;
@@ -201,10 +204,10 @@ export function createNativeAgentDrawingExecutor({workspace,coordinateApi,cursor
     if(after===before&&exact(after.present)===baseline)return result('FAILED_NO_COMMIT');
     uncertainSymbols.add(chart.symbol);return result('FAILED_UNCERTAIN');
    }
-   lastBatch={epoch:op.epoch,after,before:baseline,expected,count:1};op.committed=true;
+   lastBatch={epoch:op.epoch,after,before:baseline,expected,count:targets.length};op.committed=true;
    try{if(!deletion&&op.epoch===drawingOwnershipEpoch())registerVerifiedDrawings(chart.symbol,[edited]);}catch{/* conservative ownership downgrade */}
    try{cursor.pulse(op.token);}catch{/* visual-only */}
-   return result(deletion?'DELETED':'EDITED',{count:1,notificationWarning});
+   return result(deletion?'DELETED':'EDITED',{count:targets.length,notificationWarning});
   }catch{
    if(op.writeStarted){uncertainSymbols.add(chart.symbol);return result('FAILED_UNCERTAIN');}
    return result(op.cancelled||signal?.aborted?'STOPPED':'FAILED_NO_COMMIT');
