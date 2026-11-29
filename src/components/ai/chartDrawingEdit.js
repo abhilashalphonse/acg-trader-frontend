@@ -11,9 +11,9 @@ const steps=Object.freeze({M1:60,M5:300,M15:900,M30:1800,H1:3600,H4:14400,D1:864
 const timeframes=Object.keys(steps);
 const fail=state=>({state});
 const colors=Object.freeze({blue:'#2962FF',red:'#EF5350',green:'#26A69A',yellow:'#FBC02D',orange:'#FF9800',purple:'#AB47BC',white:'#FFFFFF',gray:'#AEB6C2',grey:'#AEB6C2'});
-const targetText='(?:fvg|fair value gap|liquidity line|liquidity level|drawing)';
+const targetText='(?:fvg|fair value gap|liquidity line|liquidity level|drawing|rectangle|trendline)';
 const targetPattern='(?:the )?(selected )?(?:ai )?('+targetText+')';
-const targetFor=name=>/^(?:fvg|fair value gap)$/i.test(name)?'rectangle':/^liquidity /i.test(name)?'hline':null;
+const targetFor=name=>/^(?:fvg|fair value gap)$/i.test(name)?'rectangle':/^liquidity /i.test(name)?'hline':/^rectangle$/i.test(name)?'selected:rectangle':/^trendline$/i.test(name)?'selected:trendline':null;
 function appearanceCommand(q){
  let m=new RegExp('^(?:change|set) '+targetPattern+'(?: color)? to (#[0-9a-f]{6}|blue|red|green|yellow|orange|purple|white|gray|grey)[.!]?$','i').exec(q);
  if(m)return {kind:'COLOR',target:targetFor(m[2]),selected:!!m[1],color:canonicalDrawingColor(colors[m[3].toLowerCase()]||m[3])};
@@ -37,7 +37,7 @@ function appearanceCommand(q){
 }
 export function drawingEditCommand(question){
  if(typeof question!=='string')return null;
- const q=question.trim().replace(/\s+/g,' ');
+ const q=question.trim().replace(/\s+/g,' ').replace(/^(change|set|make|hide|show|clear) that (drawing|rectangle|trendline)\b/i,'$1 selected $2');
  let m=/^(extend|shorten) (?:the )?(selected )?(?:ai )?(?:fvg|fair value gap) by ([1-9][0-9]?) candles?[.!]?$/i.exec(q);
  if(m)return Object.freeze({kind:m[1].toUpperCase(),target:'rectangle',selected:!!m[2],bars:Number(m[3])});
  m=/^extend (?:the )?(selected )?(?:ai )?(?:fvg|fair value gap) to (?:the )?latest closed candle[.!]?$/i.exec(q);
@@ -45,13 +45,14 @@ export function drawingEditCommand(question){
  m=/^move (?:the )?(selected )?(?:ai )?liquidity (?:line|level) to ((?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,12})?)[.!]?$/i.exec(q);
  if(m&&Number(m[2])>0&&Number(m[2])<=1e12)return Object.freeze({kind:'MOVE',target:'hline',selected:!!m[1],price:Number(m[2])});
  const appearance=appearanceCommand(q);
+ if(appearance?.target?.startsWith('selected:')&&!appearance.selected)return null;
  return appearance&&(appearance.target||appearance.selected)?Object.freeze(appearance):null;
 }
 export function planDrawingEdit({question,workspace,snapshot,selection,latestClosedAtMs,now=Date.now()}={}){
  const command=drawingEditCommand(question),frame=canonicalDrawingTimeframe(workspace?.timeframe);
  if(!command||!timeframes.includes(frame)||!Array.isArray(snapshot?.present)||!Number.isSafeInteger(latestClosedAtMs)||latestClosedAtMs%1000!==0)return fail('DENIED');
  const symbol=workspace.symbol;
- const scoped=snapshot.present.filter(d=>isNativeAnnotationType(d.type)&&(!command.target||d.type===command.target&&(command.target==='rectangle'?annotationKind(d)==='FVG':annotationKind(d)==='LIQUIDITY'))&&
+ const scoped=snapshot.present.filter(d=>isNativeAnnotationType(d.type)&&(!command.target||(command.target.startsWith('selected:')?command.selected&&d.type===command.target.slice(9):d.type===command.target&&(command.target==='rectangle'?annotationKind(d)==='FVG':annotationKind(d)==='LIQUIDITY')))&&
    visibleDrawingOnTimeframe(command.kind==='SHOW'?{...d,hidden:false}:d,frame)&&
    (command.kind!=='SHOW'||d.hidden===true));
  let candidates;

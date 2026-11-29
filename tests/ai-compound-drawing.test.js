@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chartDrawingCommand} from '../src/components/ai/chartDrawingCommand.js';
+import {unsupportedDrawingIntent} from '../src/components/ai/compoundDrawingCommands.js';
+import {chartDrawingCandidates,buildLocalDrawingReceipt} from '../src/components/ai/localChartDrawing.js';
+import {drawingEditCommand} from '../src/components/ai/chartDrawingEdit.js';
+const start=1577836800,step=3600;
+const rows=[[105,108,103,106],[104,106,100,103],[105,110,104,109],[110,115,109,114],[115,120,114,118],[116,118,112,115],[114,116,111,113],[113,115,110,112]];
+const candles=rows.map(([open,high,low,close],i)=>({time:start+i*step,open,high,low,close,complete:true,synthetic:false}));
+const command=q=>chartDrawingCommand(q);
+test('bounded whole-command grammar preserves existing compound nouns and natural synonyms',()=>{
+ assert.deepEqual(command('Mark order blocks, liquidity and FVGs'),{kind:'COMPOUND_CREATE',commands:['ORDER_BLOCK','LIQUIDITY','FVG']});
+ assert.deepEqual(command('Draw Fibonacci and premium and discount zones'),{kind:'COMPOUND_CREATE',commands:['FIBONACCI','PREMIUM_DISCOUNT']});
+ assert.equal(command('Show me the important support levels'),'SUPPORT');
+ assert.equal(command('Please plot Fibonacci'),'FIBONACCI');
+ assert.equal(command('Draw liquidity and FVG'),'LIQUIDITY_THEN_FVG');
+ assert.equal(command('Undo everything you just drew'),'UNDO');
+ for(const q of ['Draw Fibonacci and buy BTC','Draw Fibonacci and remove a channel','Draw Fibonacci and Fibonacci','Draw Fibonacci and premium zones on XAUUSD','Draw Fibonacci and support and resistance and trendlines and equilibrium','"Draw Fibonacci and equilibrium"'])assert.equal(command(q),null,q);
+ assert.ok(unsupportedDrawingIntent('Draw Fibonacci and buy BTC'));
+ assert.ok(unsupportedDrawingIntent('Remove all AI-created order blocks'));
+ assert.ok(unsupportedDrawingIntent('Extend that trendline'));
+ assert.equal(unsupportedDrawingIntent('Explain support and resistance'),false);
+});
+test('a single pinned batch preserves semantic order and complete groups',async()=>{
+ const c=command('Draw Fibonacci and premium and discount zones');
+ const args={candles,step,command:c};
+ const g=chartDrawingCandidates(args);
+ assert.deepEqual(g.map(x=>x.kind),['FIBONACCI','PREMIUM','DISCOUNT','EQUILIBRIUM']);
+ assert.deepEqual(chartDrawingCandidates({...args,isVisible:x=>x.kind!=='DISCOUNT'}),[]);
+ assert.equal(chartDrawingCandidates({...args,command:{kind:'COMPOUND_CREATE',commands:['FIBONACCI','UNDO']}}),null);
+ const snapshot={candles,step,latestClosedAtMs:candles.at(-1).time*1000};
+ const request={workspace:{symbol:'EURUSD',timeframe:'H1',chartInstanceId:'chart'},actionId:'test',chartContextVersion:'a'.repeat(64),latestClosedAtMs:snapshot.latestClosedAtMs,complete:true,userRequested:true};
+ const config={snapshot,request,command:c,now:()=>1700000000000};
+ const receipt=await buildLocalDrawingReceipt(config);
+ assert.equal(receipt.state,'READY');assert.equal(receipt.receipt.actions.length,4);assert.equal(new Set(receipt.receipt.actions.map(a=>a.sourceId)).size,4);
+ assert.deepEqual((await buildLocalDrawingReceipt(config)).receipt,receipt.receipt);
+ const controller=new AbortController();controller.abort();assert.equal(await buildLocalDrawingReceipt({...config,signal:controller.signal}),null);
+});
+test('deictic appearance commands require selected native type',()=>{
+ assert.equal(drawingEditCommand('Change that rectangle to blue').target,'selected:rectangle');
+ assert.equal(drawingEditCommand('Change that rectangle to blue').selected,true);
+ assert.equal(drawingEditCommand('Make that trendline dashed').target,'selected:trendline');
+ assert.equal(drawingEditCommand('Change rectangle to blue'),null);
+ assert.equal(drawingEditCommand('Extend that trendline'),null);
+});

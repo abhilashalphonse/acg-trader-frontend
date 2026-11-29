@@ -1,3 +1,4 @@
+import {isCompoundDrawingCommand,unsupportedDrawingIntent} from './compoundDrawingCommands.js';
 import {isRiskPositionCommand} from './riskPositionCommands.js';
 import {exactRiskRatio} from '../../utils/chartOnlyRisk.js';
 import {swingRangeDescription} from './swingRangeCommands.js';
@@ -155,6 +156,8 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
       setDraft('');setNotice('');setMessages(m=>[...m,{id:crypto.randomUUID(),role:'user',text:question},{id:crypto.randomUUID(),role:'assistant',text,action:true,context:{market:true,account:false}}]);return;
     }
     const drawingCommand=!regenerateId?(chartDrawingCommand(question)||(drawingEditCommand(question)?'EDIT':null)):null;
+    if(!drawingCommand&&!regenerateId&&unsupportedDrawingIntent(question)){setNotice('This chart action needs an explicit supported drawing command. Use separate requests for edits or deletions, and select the intended drawing for references. No provider request was sent.');return;}
+    if(regenerateId&&unsupportedDrawingIntent(question))return;
     if(isRiskPositionCommand(drawingCommand)&&!drawingCommand.valid){setNotice('Specify a valid chart-only setup: Draw a long position with entry at 2650, SL at 2640 and TP at 2680. For long: SL < entry < TP; for short: TP < entry < SL. No provider request was sent.');return;}
     if(drawingCommand&&(consent.chartDrawingEnabled!==true||!agentDrawingPort)){setNotice('Chart drawing actions are unavailable in this workspace. No provider request was sent.');return;}
     const drawingPort=drawingCommand?agentDrawingPort.get():null;
@@ -205,17 +208,19 @@ export default function StaffWorkspaceChat({runtime,symbol,timeframe,market,agen
         setProgress('CONTEXT');
         const verified=await drawingPort.plan({request:drawingRequest,command:drawingCommand,signal:controller.signal});
         if(controller.signal.aborted||agentDrawingPort.get()!==drawingPort)return;
-        if(!verified){setNotice('Chart context changed. No drawings applied.');return;}
+        if(!verified){setNotice(isCompoundDrawingCommand(drawingCommand)?'The compound request could not be verified within the native batch limit of eight drawings. Use fewer drawing groups or adjust the chart. No drawings applied.':'Chart context changed. No drawings applied.');return;}
         let text;
         const riskDrawing=isRiskPositionCommand(drawingCommand);
         const combined=typeof drawingCommand==='string'&&drawingCommand.includes('_THEN_');
         const structureDescription=marketStructureDescription(drawingCommand)??classicalDrawingDescription(drawingCommand)??swingRangeDescription(drawingCommand);
-        if(verified.state==='EMPTY'&&riskDrawing)text='The specified entry, stop and target need to be visible on the active chart. Adjust the view and try again. No drawing was created.';
+        if(verified.state==='EMPTY'&&isCompoundDrawingCommand(drawingCommand))text='At least one requested drawing group has no eligible visible chart geometry. No drawings were applied; the compound request is atomic.';
+        else if(verified.state==='EMPTY'&&riskDrawing)text='The specified entry, stop and target need to be visible on the active chart. Adjust the view and try again. No drawing was created.';
         else if(verified.state==='EMPTY')text='No eligible '+(structureDescription??(combined?'liquidity levels or fair value gaps':drawingCommand==='FVG'?'fair value gaps':'liquidity levels'))+' were found in the visible chart candles.';
         else{
           setProgress('DRAWING');
           const outcome=await drawingPort.execute({request:drawingRequest,receipt:verified.receipt,signal:controller.signal});
-          if(outcome.state==='VERIFIED'&&riskDrawing){const rr=exactRiskRatio(verified.receipt.actions[0].geometry);text='Drew a '+drawingCommand.side+' position on your '+chart.symbol+' '+chart.timeframe+' chart. Entry '+drawingCommand.entry+', SL '+drawingCommand.stop+', TP '+drawingCommand.target+'. Risk/reward '+rr.text+'. Chart only; no order was created. You can edit or undo the drawing.';}
+          if(outcome.state==='VERIFIED'&&isCompoundDrawingCommand(drawingCommand))text='Marked '+outcome.count+' drawings in one chart-only batch on your '+chart.symbol+' '+chart.timeframe+' chart. Undo everything you just drew to reverse the entire batch.';
+          else if(outcome.state==='VERIFIED'&&riskDrawing){const rr=exactRiskRatio(verified.receipt.actions[0].geometry);text='Drew a '+drawingCommand.side+' position on your '+chart.symbol+' '+chart.timeframe+' chart. Entry '+drawingCommand.entry+', SL '+drawingCommand.stop+', TP '+drawingCommand.target+'. Risk/reward '+rr.text+'. Chart only; no order was created. You can edit or undo the drawing.';}
           else if(outcome.state==='VERIFIED')text='Marked '+outcome.count+' '+(structureDescription??(combined?'liquidity/FVG drawing(s)':drawingCommand==='FVG'?'fair value gap zone(s)':'liquidity level(s)'))+' on your '+chart.symbol+' '+chart.timeframe+' chart. You can edit or undo them using the chart tools.';
           else if(outcome.state==='NO_CHANGES'||outcome.state==='ALREADY_APPLIED')text='These drawings are already present. Existing drawings and manual edits were preserved.';
           else{if(!controller.signal.aborted)setNotice(outcome.state==='OFFSCREEN'?'The chart moved while drawing. Adjust the view and try again.':outcome.state==='FAILED_UNCERTAIN'||outcome.state==='RECOVERY_REQUIRED'?'Drawing result could not be verified. AI drawing actions are paused for this symbol until you reload. Inspect your chart first.':outcome.state==='FAILED_NO_COMMIT'?'Drawing was not applied. No automatic retry.':'Chart changed or the drawing operation was stopped. No new action was committed.');return;}

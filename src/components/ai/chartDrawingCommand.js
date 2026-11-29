@@ -1,3 +1,4 @@
+import {compoundDrawingCommand,normalizeNaturalDrawing} from './compoundDrawingCommands.js';
 import {riskPositionCommand} from './riskPositionCommands.js';
 import {swingRangeCommand} from './swingRangeCommands.js';
 import {classicalDrawingCommand} from './classicalDrawingCommands.js';
@@ -11,15 +12,19 @@ const end='(?: on (?:my|the) chart)?[.!]?$';
 const one=(noun)=>new RegExp('^'+verb+noun+end,'i');
 const pair=(first,second)=>new RegExp('^'+verb+first+'(?:,? then | and (?:then )?)(?:'+verb+')?'+second+end,'i');
 const undo=/^undo (?:the |my )?(?:last |previous )?ai (?:drawing batch|drawings?)(?: on (?:my|the) chart)?[.!]?$/i;
-export function chartDrawingCommand(question){
- if(typeof question!=='string')return null;
- const q=question.trim().replace(/\s+/g,' ');
+function singleDrawingCommand(q){
  if(undo.test(q))return 'UNDO';
  if(one(LIQ).test(q))return 'LIQUIDITY';
  if(one(FVG).test(q))return 'FVG';
  if(pair(LIQ,FVG).test(q))return 'LIQUIDITY_THEN_FVG';
  if(pair(FVG,LIQ).test(q))return 'FVG_THEN_LIQUIDITY';
  return riskPositionCommand(q)??marketStructureCommand(q)??classicalDrawingCommand(q)??swingRangeCommand(q);
+}
+export function chartDrawingCommand(question){
+ if(typeof question!=='string')return null;
+ const q=normalizeNaturalDrawing(question.trim().replace(/\s+/g,' '));
+ if(/^undo (?:everything|all the drawings) you just drew[.!]?$/i.test(q))return 'UNDO';
+ return singleDrawingCommand(q)??compoundDrawingCommand(q,singleDrawingCommand);
 }
 export function verifiedDrawingResponse(value,{request,symbol,timeframe,command}){
  if(value?.contractVersion!=='restricted-pilot-v1'||value.mode!=='WORKSPACE_CHAT'||value.executionAllowed!==false||

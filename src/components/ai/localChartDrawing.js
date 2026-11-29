@@ -1,3 +1,4 @@
+import {isCompoundDrawingCommand} from './compoundDrawingCommands.js';
 import {riskPositionCandidates} from './localRiskPosition.js';
 import {isRiskPositionCommand} from './riskPositionCommands.js';
 import {swingRangeDrawingCandidates} from './localSwingRange.js';
@@ -17,6 +18,20 @@ const valid=b=>b&&b.complete!==false&&b.synthetic!==true&&time(b.time)&&[b.open,
 const consecutive=(a,b,step)=>valid(a)&&valid(b)&&b.time-a.time===step;
 export function chartDrawingCandidates({candles,step,command,isVisible=()=>true}={}){
  if(!Array.isArray(candles)||candles.length>512||!Number.isSafeInteger(step)||step<=0)return null;
+ if(isCompoundDrawingCommand(command)){
+  const list=command.commands;
+  if(!Array.isArray(list)||list.length<2||list.length>3||new Set(list).size!==list.length||list.some(c=>typeof c!=='string'||c==='UNDO'||c.includes('_THEN_')))return null;
+  const groups=list.map(c=>chartDrawingCandidates({candles,step,command:c,isVisible}));
+  if(groups.some(g=>!Array.isArray(g)))return null;
+  if(groups.some(g=>!g.length))return [];
+  // Do not truncate multi-anchor shapes or silently omit a requested group.
+  const seen=new Set(),out=[];
+  for(const geometry of groups.flat()){
+   const identity=annotationIdentity(geometry);if(!identity)return null;
+   const key=JSON.stringify(identity);if(seen.has(key))continue;seen.add(key);out.push(geometry);
+  }
+  return out.length<=8?out:null;
+ }
  if(isRiskPositionCommand(command))return riskPositionCandidates({candles,step,command,isVisible});
  if(isSwingRangeCommand(command))return swingRangeDrawingCandidates({candles,step,command,isVisible});
  if(isClassicalDrawingCommand(command))return classicalDrawingCandidates({candles,step,command,isVisible});
