@@ -167,17 +167,19 @@ function cellValue(column, item) {
   return '—';
 }
 
-function statusFor(item) {
+function statusFor(item, presentation = null) {
   const state = String(item?.marketState || '').toUpperCase();
-  // Exchange closure takes precedence over provider availability. On weekends
-  // and exchange holidays keep the last known values visible and label CLOSED.
   if (item?.sessionOpen === false || state === 'CLOSED') {
     return { label: 'CLOSED', tone: 'text-[#75889a]' };
   }
+  // A cached display price is historical, even when the stream reconnects.
+  if (presentation?.priceSource === 'last') return { label: 'Last price', tone: 'text-[#75889a]' };
+  if (presentation?.priceSource === 'live') return { label: 'LIVE', tone: 'text-[#42D7A1]' };
+  if (presentation?.priceSource === 'pending') return { label: 'Loading prices', tone: 'text-[#75889a]' };
   if (['ERROR','SUBSCRIPTION_ERROR','DISCONNECTED','DISABLED','UNAVAILABLE','WAITING','STALE'].includes(state)) {
-    return { label: '—', tone: 'text-[#75889a]' };
+    return { label: 'Loading prices', tone: 'text-[#75889a]' };
   }
-  if (!lastReady(item)) return { label: '—', tone: 'text-[#75889a]' };
+  if (!lastReady(item)) return { label: 'Loading prices', tone: 'text-[#75889a]' };
   if (item?.isStale) return { label: 'Last price', tone: 'text-[#75889a]' };
   return { label: 'LIVE', tone: 'text-[#42D7A1]' };
 }
@@ -555,18 +557,23 @@ export default function DesktopWatchlist({
               </div>
               {section.rows.map(item=>{
             const selected=item.symbol===activeSymbol;
-            const status=statusFor(item);
             const forex=assetCategory(item)==='forex';
-            const showBidAsk=forex||(section.layout==='mixed' && v4MarketPricePresentation(item).bid!=='—');
             const presentation=v4MarketPricePresentation(item,forex);
+            const status=statusFor(item,presentation);
+            const showBidAsk=forex||(section.layout==='mixed' && presentation.bid!=='—');
             const dayChangeTone=presentation.changeValue==null?'is-unavailable':presentation.changeValue>0?'is-positive':presentation.changeValue<0?'is-negative':'is-neutral';
             const subtitle=forex
-              ? (status.label==='LIVE'?`Spread ${presentation.spread}`:`${status.label} · ${presentation.spread}`)
+              ? (status.label==='LIVE'?`Spread ${presentation.spread}`
+                : status.label==='CLOSED'&&presentation.priceSource==='last'?'Closed · Last price':status.label)
               : (status.label==='LIVE'?(item.name||categoryLabel(item)):status.label);
+            const shownPrice=value=>value==='—'?'···':value;
+            const priceTitle=(kind,value)=>value==='—'?`${kind} loading`
+              : `${presentation.priceSource==='last'?'Last known ':''}${kind} ${value}`;
             return (
               <div key={item.symbol}
                 ref={node=>{if(node)rowRefs.current.set(item.symbol,node);else rowRefs.current.delete(item.symbol);}}
                 className="acg-v4-market-row-wrap"
+                data-display-price-source={presentation.priceSource}
                 onContextMenu={event=>showAlertMenu(event,item)}
                 data-market-symbol={item.symbol} data-market-selected={selected?'true':'false'}>
                 <button type="button" className="acg-v4-market-row"
@@ -582,11 +589,11 @@ export default function DesktopWatchlist({
                   </span>
                   {showBidAsk?(
                     <>
-                      <span className="acg-v4-market-price acg-v4-market-bid" title={`Bid ${presentation.bid}`} data-v4-bid>{presentation.bid}</span>
-                      <span className="acg-v4-market-price acg-v4-market-ask" title={`Ask ${presentation.ask}`} data-v4-ask>{presentation.ask}</span>
+                      <span className="acg-v4-market-price acg-v4-market-bid" title={priceTitle('Bid',presentation.bid)} data-v4-bid>{shownPrice(presentation.bid)}</span>
+                      <span className="acg-v4-market-price acg-v4-market-ask" title={priceTitle('Ask',presentation.ask)} data-v4-ask>{shownPrice(presentation.ask)}</span>
                     </>
                   ):(
-                    <span className="acg-v4-market-price acg-v4-market-last" title={`Last ${presentation.last}`} data-v4-last>{presentation.last}</span>
+                    <span className="acg-v4-market-price acg-v4-market-last" title={priceTitle('Price',presentation.last)} data-v4-last>{shownPrice(presentation.last)}</span>
                   )}
                   <span className={`acg-v4-market-change ${dayChangeTone}`} data-v4-change title={`Daily change ${presentation.change}`}>{presentation.change}</span>
                 </button>
