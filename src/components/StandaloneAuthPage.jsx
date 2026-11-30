@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import './StandaloneAuthPage.css';
+import './StandaloneAuthPage.editorial.css';
 import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import { SupabaseBrowserAuth, supabaseOnboardingEnabled } from '../auth/supabase-browser.js';
 
@@ -19,12 +20,28 @@ function Button({ children, secondary = false, disabled = false, onClick, submit
   return <button type={submit ? 'submit' : 'button'} onClick={onClick} disabled={disabled}
     className={'acg-auth-button'+(secondary?' acg-auth-button--secondary':'')}>{children}</button>;
 }
-function Input({ label, type = 'text', value, onChange, autoComplete, required = true, minLength }) {
-  return <label className="acg-auth-field">
-    <span>{label}</span>
-    <input className="acg-auth-input" required={required} type={type} value={value}
-      autoComplete={autoComplete} minLength={minLength} onChange={event=>onChange(event.target.value)}/>
-  </label>;
+function Input({ label, type = 'text', value, onChange, autoComplete, required = true, minLength, placeholder, action }) {
+  const id = useId();
+  const [visible, setVisible] = useState(false);
+  const isPassword = type === 'password';
+  return <div className="acg-auth-field">
+    <div className="acg-auth-field-heading">
+      <label htmlFor={id}>{label}</label>
+      {action}
+    </div>
+    <div className="acg-auth-input-wrap">
+      <input id={id} className="acg-auth-input" required={required}
+        type={isPassword && visible ? 'text' : type} value={value}
+        placeholder={placeholder} autoComplete={autoComplete} minLength={minLength}
+        onChange={event => onChange(event.target.value)}/>
+      {isPassword && <button className="acg-auth-visibility" type="button"
+        onClick={() => setVisible(current => !current)}
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-pressed={visible}>
+        {visible ? <EyeOff size={18} aria-hidden="true"/> : <Eye size={18} aria-hidden="true"/>}
+      </button>}
+    </div>
+  </div>;
 }
 
 export default function StandaloneAuthPage() {
@@ -139,26 +156,14 @@ export default function StandaloneAuthPage() {
         <img src="/acg-trader-wordmark.png" alt="ACG Trader" width="388" height="67"/>
       </a>
       <nav className="acg-auth-links" aria-label="Authentication navigation">
-        <a href="/" className="acg-auth-link-muted">Back to website</a>
-        <a href="/terminal?acg_connect_prop=1" className="acg-auth-connect">Connect Prop <ArrowUpRight size={15}/></a>
+        <a href="/" className="acg-auth-link-muted">Back to website <ArrowUpRight size={16} aria-hidden="true"/></a>
       </nav>
     </header>
     <div className="acg-auth-layout">
       <div className="acg-auth-story">
-        <p className="acg-auth-eyebrow">Trading &amp; Beyond / Personal access</p>
-        <h1>Advanced trading.<br/><span>Made personal.</span></h1>
-        <p className="acg-auth-lead">
-          Sign in to your workspace or start with a $100,000 virtual demo.
-          Your ACG Trader practice account stays entirely separate from broker and prop-firm accounts.
-        </p>
-        <div className="acg-auth-metadata">
-          <span className="acg-auth-tag"><CheckCircle2 size={15}/> $100,000 virtual demo</span>
-          <span className="acg-auth-tag"><ShieldCheck size={15}/> Your own workspace</span>
-        </div>
-        <p className="acg-auth-note">
-          Simulated trading for personal demo accounts. No real funds or deposits.
-          Learn about <a href="/account-security.html">account security</a>.
-        </p>
+        <p className="acg-auth-eyebrow">Your next chapter</p>
+        <h1>Trading.<br/>And beyond.</h1>
+        <p className="acg-auth-lead">Your markets. Your tools. Your workspace.</p>
       </div>
       <ScreenCard>
         {!enabled ? <div className="acg-auth-status">
@@ -172,50 +177,53 @@ export default function StandaloneAuthPage() {
           </div>
         </div> : <>
           {['signin','signup','recover','reset'].includes(mode) && <>
-            <p className="acg-auth-panel-eyebrow">ACG TRADER / PERSONAL ACCESS</p>
-            <h2>{mode==='signup'?'Create your account':mode==='recover'?'Reset your password'
+            <p className="acg-auth-panel-eyebrow">ACG ACCOUNT</p>
+            <h2>{mode==='signup'?'Create your account.':mode==='recover'?'Reset your password'
               :mode==='reset'?'Set a new password':'Welcome back.'}</h2>
             <p className="acg-auth-panel-copy">
               {mode==='signup'?'Create your account with email or Google. Your personal virtual demo is set up after verification.'
                 :mode==='recover'?'Enter your email. We’ll send you a secure password recovery link.'
                   :mode==='reset'?'Choose a new password to regain access.'
-                    :'Access your personal ACG Trader workspace and continue where you left off.'}
+                    :'Sign in to your trading workspace.'}
             </p>
             <form className="acg-auth-form" onSubmit={handleSubmit}>
-              {mode!=='reset' && <Input label="Email address" type="email" value={email}
-                onChange={setEmail} autoComplete="email"/>}
+              {mode!=='reset' && <Input label="Email" type="email" placeholder="you@example.com"
+                value={email} onChange={setEmail} autoComplete="email"/>}
               {mode!=='recover' && <Input label={mode==='reset'?'New password':'Password'} type="password"
-                value={password} onChange={setPassword}
-                minLength={mode==='signup'||mode==='reset'?12:undefined}
-                autoComplete={mode==='signup'||mode==='reset'?'new-password':'current-password'}/>}
-              {mode==='reset' && <Input label="Confirm new password" type="password" value={confirmation}
-                onChange={setConfirmation} autoComplete="new-password"/>}
+                placeholder={mode==='signin'?'Enter your password':undefined} value={password}
+                onChange={setPassword} minLength={mode==='signup'||mode==='reset'?12:undefined}
+                autoComplete={mode==='signup'||mode==='reset'?'new-password':'current-password'}
+                action={mode==='signin'?<button className="acg-auth-forgot" type="button"
+                  onClick={()=>go('recover')}>Forgot password?</button>:null}/>}
+              {mode==='reset' && <Input label="Confirm new password" type="password"
+                value={confirmation} onChange={setConfirmation} autoComplete="new-password"/>}
               {mode==='signup' && <p className="acg-auth-panel-form-note">
-                Use at least 12 characters. Email confirmation may be required before your demo is created.
+                Use at least 12 characters. Email confirmation may be required before your virtual demo is created.
               </p>}
               {error && <p role="alert" className="acg-auth-error">{error}</p>}
               <Button submit disabled={busy}>
                 {showBusy}{mode==='signup'?'Create account':mode==='recover'?'Send recovery link'
-                  :mode==='reset'?'Update password':'Sign in'}
-                {!busy && <ArrowUpRight size={17}/>}
+                  :mode==='reset'?'Update password':'Log in'}
+                {!busy && <ArrowUpRight size={18} aria-hidden="true"/>}
               </Button>
-              {['signin','signup'].includes(mode) && <>
-                <div className="acg-auth-separator">OR</div>
-                <Button secondary disabled={busy} onClick={async()=>{
-                  setBusy(true);setError('');
-                  try{await browser.signInGoogle();}
-                  catch(e){setError(e.message);setBusy(false);}
-                }}>Continue with Google <ArrowUpRight size={15}/></Button>
-              </>}
               <div className="acg-auth-actions">
-                {mode==='signin' && <>
-                  <button type="button" onClick={()=>go('recover')}>Forgot password?</button>
-                  <p>New to ACG Trader? <button type="button" onClick={()=>go('signup')}>Create an account</button></p>
-                </>}
-                {mode!=='signin' && <button type="button" onClick={()=>go('signin')}>
+                {mode==='signin' && <p>New here? <button type="button"
+                  onClick={()=>go('signup')}>Create an account</button></p>}
+                {mode==='signup' && <p>Already have an account? <button type="button"
+                  onClick={()=>go('signin')}>Log in</button></p>}
+                {!['signin','signup'].includes(mode) && <button type="button" onClick={()=>go('signin')}>
                   <ArrowLeft size={13} style={{verticalAlign:'middle',marginRight:5}}/>Back to sign in
                 </button>}
               </div>
+              {['signin','signup'].includes(mode) && <>
+                <div className="acg-auth-separator"><span>OR</span></div>
+                <button type="button" className="acg-auth-google" disabled={busy}
+                  onClick={async()=>{
+                    setBusy(true);setError('');
+                    try{await browser.signInGoogle();}
+                    catch(e){setError(e.message);setBusy(false);}
+                  }}>Continue with Google <ArrowUpRight size={15} aria-hidden="true"/></button>
+              </>}
             </form>
           </>}
           {mode==='callback' && <div className="acg-auth-status" role="status">
@@ -252,15 +260,23 @@ export default function StandaloneAuthPage() {
             </div>
           </div>}
         </>}
-        {enabled && <p className="acg-auth-security">
-          Google sign-in redirects to Google. Never enter your Google password here.{' '}
-          <a href="/account-security.html">Account security</a>
-        </p>}
+        {enabled && <div className="acg-auth-security">
+          <p className="acg-auth-workspace-line">One account. Your entire workspace.</p>
+          <p>Google sign-in redirects to Google. Never enter your Google password here.{' '}
+            <a href="/account-security.html">Account security</a>
+          </p>
+        </div>}
       </ScreenCard>
     </div>
     <footer className="acg-auth-footer">
-      <span>© ACG Trader · Trading &amp; Beyond</span>
-      <span className="acg-auth-fineprint">Simulated trading only. Market coverage and account access depend on eligibility.</span>
+      <span className="acg-auth-footer-brand">ACG TRADER / WORKSPACE</span>
+      <span className="acg-auth-fineprint">Simulated trading only. No real funds or deposits.</span>
+      <nav aria-label="Legal and account links" className="acg-auth-footer-links">
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/contact.html">Support</a>
+        <a href="/terminal?acg_connect_prop=1">Connect Prop</a>
+      </nav>
     </footer>
   </main>;
 }
