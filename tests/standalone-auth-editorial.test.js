@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url),'utf8');
 test('standalone auth uses the approved editorial message without changing session ownership', () => {
  const jsx=read('src/components/StandaloneAuthPage.jsx');
- assert.match(jsx, /Your next chapter/);
+ assert.doesNotMatch(jsx, /Your next chapter|acg-auth-eyebrow/);
  assert.match(jsx, /Trading\.<br\/>And beyond\./);
  assert.match(jsx, /Your markets\. Your tools\. Your workspace\./);
  assert.match(jsx, /ACG ACCOUNT/);
@@ -16,11 +16,10 @@ test('standalone auth uses the approved editorial message without changing sessi
  assert.match(jsx, /browser\.signInGoogle\(\)/);
  assert.match(jsx, /browser\.recover\(email\)/);
  assert.match(jsx, /browser\.changePassword\(password\)/);
- assert.match(jsx, /href="\/terminal\?acg_connect_prop=1"/);
+ assert.doesNotMatch(jsx, /acg-auth-footer|ACG TRADER \/ WORKSPACE|Simulated trading only|Connect Prop/);
  assert.match(jsx, /aria-label=\{visible \? 'Hide password' : 'Show password'\}/);
- for (const path of ['/privacy.html','/terms.html','/contact.html','/account-security.html']) {
-  assert.ok(jsx.includes(path),path);
- }
+ assert.ok(jsx.includes('/account-security.html'));
+ assert.match(jsx, /href="\/" className="acg-auth-link-muted"/);
 });
 test('monochrome auth art is standalone and mobile layout prioritizes the form', () => {
  const css=read('src/components/StandaloneAuthPage.editorial.css');
@@ -32,6 +31,8 @@ test('monochrome auth art is standalone and mobile layout prioritizes the form',
  assert.match(css, /flex-direction:column;align-items:stretch/);
  assert.match(css, /@media\(max-width:390px\)/);
  assert.match(css, /prefers-reduced-motion:reduce/);
+ assert.match(css, /min-height:calc\(100dvh - 105px\)/);
+ assert.doesNotMatch(css, /acg-auth-footer|acg-auth-eyebrow|acg-auth-fineprint/);
  assert.ok(svg.startsWith('<svg'));
  assert.ok(!svg.includes('<script'));
  assert.ok(css.includes('/media/acg-auth-glass-ribbon.svg'));
