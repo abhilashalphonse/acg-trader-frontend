@@ -1,4 +1,5 @@
 import { isOlderCandle } from '../utils/candleRevision.js';
+import { rememberDisplayQuote, rememberDisplayQuotes } from '../utils/marketDisplayQuote.js';
 
 export const initialTradingState = Object.freeze({
   connection: {
@@ -9,6 +10,8 @@ export const initialTradingState = Object.freeze({
   },
   market: {
     quotesBySymbol: {},
+    // Historical display cache only; never used for execution or valuation.
+    displayQuotesBySymbol: {},
     ticksBySymbol: {},
     candlesByKey: {},
     status: null,
@@ -192,7 +195,11 @@ function handleEnvelope(state, envelope) {
   if (type === 'market.quote') {
     const symbol = String(data?.symbol || '').toUpperCase();
     if (!symbol) return next;
-    return { ...next, market: { ...next.market, quotesBySymbol: { ...next.market.quotesBySymbol, [symbol]: data } } };
+    return { ...next, market: {
+      ...next.market,
+      quotesBySymbol: { ...next.market.quotesBySymbol, [symbol]: data },
+      displayQuotesBySymbol: rememberDisplayQuote(next.market.displayQuotesBySymbol, data),
+    } };
   }
   if (type === 'market.tick') {
     const symbol = String(data?.symbol || '').toUpperCase();
@@ -205,6 +212,7 @@ function handleEnvelope(state, envelope) {
       market: {
         ...next.market,
         quotesBySymbol: { ...next.market.quotesBySymbol, [symbol]: data },
+        displayQuotesBySymbol: rememberDisplayQuote(next.market.displayQuotesBySymbol, data),
         ticksBySymbol: { ...next.market.ticksBySymbol, [symbol]: data },
       },
     };
@@ -310,7 +318,11 @@ export function tradingReducer(state, action) {
         const symbol = String(quote?.symbol || '').toUpperCase();
         if (symbol) quotesBySymbol[symbol] = quote;
       }
-      return { ...state, market: { ...state.market, quotesBySymbol } };
+      return { ...state, market: {
+        ...state.market,
+        quotesBySymbol,
+        displayQuotesBySymbol: rememberDisplayQuotes(state.market.displayQuotesBySymbol, action.payload),
+      } };
     }
     case 'trading/command-result':
       return mergeCommandResult(state, action.payload);
