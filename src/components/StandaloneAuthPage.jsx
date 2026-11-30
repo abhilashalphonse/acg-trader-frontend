@@ -161,7 +161,6 @@ export default function StandaloneAuthPage() {
     </header>
     <div className="acg-auth-layout">
       <div className="acg-auth-story">
-        <p className="acg-auth-eyebrow">Your next chapter</p>
         <h1>Trading.<br/>And beyond.</h1>
         <p className="acg-auth-lead">Your markets. Your tools. Your workspace.</p>
       </div>
@@ -268,15 +267,5 @@ export default function StandaloneAuthPage() {
         </div>}
       </ScreenCard>
     </div>
-    <footer className="acg-auth-footer">
-      <span className="acg-auth-footer-brand">ACG TRADER / WORKSPACE</span>
-      <span className="acg-auth-fineprint">Simulated trading only. No real funds or deposits.</span>
-      <nav aria-label="Legal and account links" className="acg-auth-footer-links">
-        <a href="/privacy.html">Privacy</a>
-        <a href="/terms.html">Terms</a>
-        <a href="/contact.html">Support</a>
-        <a href="/terminal?acg_connect_prop=1">Connect Prop</a>
-      </nav>
-    </footer>
   </main>;
 }

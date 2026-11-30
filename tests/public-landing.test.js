@@ -266,7 +266,7 @@ test('Try Demo uses first-party personal session without Supabase tenant/partner
   assert.match(ui, /loginPersonalDemo\(token\)/);
   assert.doesNotMatch(ui, /selectOrganization|orgs\.map|tenantId/);
   assert.match(ui, /\$100,000 virtual/);
-  assert.match(ui, /connect_prop=1/);
+  assert.doesNotMatch(ui, /acg-auth-footer|acg_connect_prop/); // Partner launch remains on the public landing/terminal, not in the auth footer.
   assert.match(ui, /supabaseOnboardingEnabled/);
 });
 
