@@ -25,6 +25,11 @@ export function rememberDisplayQuote(previous = {}, quote) {
   const symbol = String(quote?.symbol || '').trim().toUpperCase();
   if (!symbol) return previous;
   const book = displayQuoteBook(quote);
+  // Reject an explicitly invalid bid/ask pair, including its associated last.
+  // Last-only market updates can still be cached for stocks and indices.
+  const hasBid = quote?.bid !== null && quote?.bid !== undefined && quote?.bid !== '';
+  const hasAsk = quote?.ask !== null && quote?.ask !== undefined && quote?.ask !== '';
+  if (hasBid && hasAsk && !book) return previous;
   const last = positive(quote?.last ?? quote?.price ?? quote?.mid);
   if (!book && last === null) return previous;
 
