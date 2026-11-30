@@ -89,6 +89,8 @@ export function v4MarketPricePresentation(item, forex=false) {
   const cachedLast=number(item?.displayLast);
   const last=latestLast!==null&&latestLast>0&&item?.isStale!==true&&item?.live!==false
     &&item?.sessionOpen!==false&&!blocked?latestLast:cachedLast!==null&&cachedLast>0?cachedLast:null;
+  const liveLast=latestLast!==null&&latestLast>0&&item?.live!==false&&item?.isStale!==true
+    &&item?.sessionOpen!==false&&!blocked;
   const chg=change(item);
   return {
     bid:shownBid!==null?formatInstrumentPrice(shownBid,item):'—',
@@ -98,6 +100,6 @@ export function v4MarketPricePresentation(item, forex=false) {
     last:last!==null?formatInstrumentPrice(last,item):'—',
     change:chg===null?'—':`${chg>=0?'+':''}${chg.toFixed(2)}%`,
     changeValue:chg,
-    priceSource:liveBook?'live':cachedBook?'last':'pending',
+    priceSource:liveBook||(!forex&&liveLast)?'live':cachedBook||(cachedLast!==null&&cachedLast>0)?'last':'pending',
   };
 }
