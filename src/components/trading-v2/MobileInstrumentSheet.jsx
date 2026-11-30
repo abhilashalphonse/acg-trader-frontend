@@ -7,6 +7,7 @@ import { isIndiaInstrument } from '../../utils/marketClassification.js';
 import { isIndiaMarketVisible } from '../../utils/indiaMarketAvailability.js';
 import { commodityDisplaySymbol, commoditySearchTerms } from '../../utils/commodityPresentation.js';
 import { v4StockListingCountry } from '../../utils/v4MarketsDiscovery.js';
+import { formatInstrumentPrice } from '../../utils/instrumentFormatting.js';
 
 function symbolLabel(symbol = '') {
   const normalized = String(symbol || '').toUpperCase();
@@ -39,17 +40,20 @@ function finiteValue(...values) {
 }
 
 function marketPrice(item) {
-  return finiteValue(item?.last, item?.price, item?.mid, item?.bid, item?.ask) ?? '—';
+  // The display fields are never routed to execution. Prefer them when the
+  // latest quote is stale or incomplete, and show no invented initial price.
+  const price=item?.live===true
+    ? finiteValue(item?.last,item?.price,item?.mid,item?.bid,item?.displayLast,item?.displayBid)
+    : finiteValue(item?.displayLast,item?.displayBid,item?.last,item?.price,item?.mid);
+  return price==null?'···':formatInstrumentPrice(price,item);
 }
 
 function marketStatus(item) {
-  const state = String(item?.marketState || '').toUpperCase();
   if (item?.sessionOpen === false) return { label: 'Closed', tone: 'text-[#68737e]' };
-  if (['DISCONNECTED'].includes(state)) return { label: 'Offline', tone: 'text-[#ff7882]' };
-  if (item?.isStale === true || state === 'STALE') return { label: 'Stale', tone: 'text-[#e8c35f]' };
-  if (item?.live === true || state === 'LIVE') return { label: 'Live', tone: 'text-[#31d79d]' };
-  if (['REFRESHING', 'WAITING'].includes(state)) return { label: 'Refreshing', tone: 'text-[#68737e]' };
-  return { label: item?.subscribed ? 'Refreshing' : 'Loading', tone: 'text-[#68737e]' };
+  const cached=finiteValue(item?.displayLast,item?.displayBid);
+  if (item?.live === true) return { label: 'Live', tone: 'text-[#31d79d]' };
+  if (cached != null) return { label: 'Last price', tone: 'text-[#89929c]' };
+  return { label: 'Loading prices', tone: 'text-[#68737e]' };
 }
 
 function displayMarketSymbol(item) {
