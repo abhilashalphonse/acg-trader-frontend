@@ -9,24 +9,25 @@ async function assertDraft(page){
   await panel.waitFor();
   const draft=panel.getByRole('textbox',{name:'Message ACG AI'});
   assert.equal(await draft.inputValue(),'');
-  assert.equal(await panel.getByRole('checkbox',{name:'Include chart context'}).isChecked(),false);
+  assert.equal(await draft.isDisabled(),true);
+  assert.ok(await panel.locator('.aic-welcome').isVisible());
+  assert.ok(await panel.locator('.aic-workspace-composer').isVisible());
+  assert.ok(await panel.getByText("What's on your mind?",{exact:true}).isVisible());
+  assert.ok(await panel.getByText('AI access is not available for this account right now.',{exact:true}).isVisible());
+  const context=panel.getByRole('button',{name:'Chart context',exact:true});
+  assert.equal(await context.getAttribute('aria-pressed'),'false');
+  assert.equal(await panel.getByRole('button',{name:'Account context',exact:true}).isDisabled(),true);
   assert.equal(await panel.getByRole('button',{name:'Show sample report'}).count(),0);
-  await panel.getByRole('checkbox',{name:'Include chart context'}).check();
+  await context.click();
   await panel.getByRole('button',{name:'Show sample report'}).click();
   const report=panel.locator('[data-ai-workspace-report]');await report.waitFor();
   assert.match(await report.textContent(),/Synthetic fixture/);assert.match(await report.textContent(),/Last closed price119/);
-  await panel.getByRole('checkbox',{name:'Include chart context'}).uncheck();
-  assert.equal(await report.count(),0);
-  await panel.getByRole('checkbox',{name:'Include chart context'}).check();
-  await panel.getByRole('button',{name:'Explain BOS'}).click();
-  assert.equal(await draft.inputValue(),'Explain break of structure (BOS).');
-  await panel.getByRole('button',{name:'Your API key',exact:true}).click();
-  await panel.getByRole('group',{name:'Preview funding choice'}).getByRole('button',{name:'ACG Credits'}).click();
-  assert.equal(await panel.getByRole('button',{name:'ACG Credits',exact:true}).count(),1);
-  assert.equal(await panel.getByRole('button',{name:'Send unavailable in preview'}).isDisabled(),true);
-  assert.equal(await panel.getByRole('status').textContent(),'Preview only. Nothing is sent to an AI provider. No orders or credits are affected.');
+  await context.click();assert.equal(await report.count(),0);
+  for(const obsolete of ['What would you like to explore?','Your API key','ACG Credits','Model not connected','Draft only'])assert.equal(await panel.getByText(obsolete,{exact:true}).count(),0,obsolete);
+  assert.equal(await panel.getByRole('button',{name:'Send message'}).isDisabled(),true);
   await panel.getByRole('button',{name:'New chat draft'}).click();
   assert.equal(await draft.inputValue(),'');
+  assert.equal(await context.getAttribute('aria-pressed'),'false');
   return panel;
 }
 try{
@@ -73,5 +74,5 @@ try{
     assert.deepEqual(errors,[]);
     await page.close();
   }
-  console.log('PASS native AI preview desktop and mobile geometry, explicit context, labelled report, consent removal, draft, disabled send and chart continuity');
+  console.log('PASS modern unavailable AI workspace desktop and mobile, legacy UI absent, synthetic report consent, disabled send and chart continuity');
 }finally{await browser.close();}
