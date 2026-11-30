@@ -7,6 +7,8 @@ import { isIndiaInstrument } from '../../utils/marketClassification.js';
 import { isIndiaMarketVisible } from '../../utils/indiaMarketAvailability.js';
 import { commodityDisplaySymbol, commoditySearchTerms } from '../../utils/commodityPresentation.js';
 import { v4StockListingCountry } from '../../utils/v4MarketsDiscovery.js';
+import { formatInstrumentPrice } from '../../utils/instrumentFormatting.js';
+import { displayQuoteBook } from '../../utils/marketDisplayQuote.js';
 
 function symbolLabel(symbol = '') {
   const normalized = String(symbol || '').toUpperCase();
@@ -38,18 +40,29 @@ function finiteValue(...values) {
   return null;
 }
 
+function hasLiveDisplayPrice(item) {
+  const state=String(item?.marketState||'').toUpperCase();
+  const blocked=['WAITING','STALE','DISCONNECTED','ERROR','SUBSCRIPTION_ERROR','DISABLED','UNAVAILABLE','CLOSED'].includes(state);
+  const lastOnly=['EQUITY','STOCK','STOCKS','INDEX','INDICES','CRYPTO'].includes(String(item?.assetClass||'').toUpperCase());
+  return item?.live===true&&item?.isStale!==true&&item?.sessionOpen!==false
+    &&item?.marketDataAvailable!==false&&!blocked
+    &&Boolean(displayQuoteBook(item)||(lastOnly&&finiteValue(item?.last,item?.price,item?.mid)!=null));
+}
 function marketPrice(item) {
-  return finiteValue(item?.last, item?.price, item?.mid, item?.bid, item?.ask) ?? '—';
+  // Historical values are display-only and never become executable prices.
+  const raw=hasLiveDisplayPrice(item)
+    ? finiteValue(item?.last,item?.price,item?.mid,item?.bid)
+    : null;
+  const cached=finiteValue(item?.displayLast,item?.displayBid);
+  const price=raw ?? cached;
+  return price==null?'···':formatInstrumentPrice(price,item);
 }
 
 function marketStatus(item) {
-  const state = String(item?.marketState || '').toUpperCase();
   if (item?.sessionOpen === false) return { label: 'Closed', tone: 'text-[#68737e]' };
-  if (['DISCONNECTED'].includes(state)) return { label: 'Offline', tone: 'text-[#ff7882]' };
-  if (item?.isStale === true || state === 'STALE') return { label: 'Stale', tone: 'text-[#e8c35f]' };
-  if (item?.live === true || state === 'LIVE') return { label: 'Live', tone: 'text-[#31d79d]' };
-  if (['REFRESHING', 'WAITING'].includes(state)) return { label: 'Refreshing', tone: 'text-[#68737e]' };
-  return { label: item?.subscribed ? 'Refreshing' : 'Loading', tone: 'text-[#68737e]' };
+  if (hasLiveDisplayPrice(item)) return { label: 'Live', tone: 'text-[#31d79d]' };
+  if (finiteValue(item?.displayLast,item?.displayBid)!=null) return { label: 'Last price', tone: 'text-[#89929c]' };
+  return { label: 'Loading prices', tone: 'text-[#68737e]' };
 }
 
 function displayMarketSymbol(item) {

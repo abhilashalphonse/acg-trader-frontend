@@ -5,6 +5,7 @@ import { useTradingStore } from './useTradingStore.js';
 import { resolveAuthoritativeSessionOpen } from '../utils/marketExecutionAvailability.js';
 
 function formatPrice(value, digits) {
+  if (value === null || value === undefined || value === '' || value === '—') return '—';
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric.toFixed(digits) : '—';
 }
@@ -193,6 +194,8 @@ export function useMarketData(instruments, activeSymbol, requestedSymbols = null
   const markets = useMemo(() => (instruments || []).map(instrument => {
     const symbol = instrument.symbol;
     const quote = subscribedSet.has(symbol) ? market.quotesBySymbol[symbol] : null;
+    // Last known valid values are for display only; execution still reads quote.
+    const displayQuote = market.displayQuotesBySymbol?.[symbol] || null;
     const digits = Number.isFinite(Number(instrument.digits)) ? Number(instrument.digits) : 5;
     const itemDirections = directions[symbol] || { direction: 'flat', bidDirection: 'flat', askDirection: 'flat' };
     const gateway = gatewayStateFor(gatewayStatus, symbol);
@@ -227,6 +230,10 @@ export function useMarketData(instruments, activeSymbol, requestedSymbols = null
       bid: formatPrice(quote?.bid, digits),
       ask: formatPrice(quote?.ask, digits),
       last: formatPrice(quote?.last ?? quote?.price ?? quote?.mid, digits),
+      displayBid: displayQuote?.bid ?? null,
+      displayAsk: displayQuote?.ask ?? null,
+      displayLast: displayQuote?.last ?? null,
+      displayQuoteReceivedAtMs: displayQuote?.receivedAtMs ?? null,
       spreadProfile: instrument.spreadProfile || instrument.spread || null,
       spread: Number.isFinite(Number(quote?.spread)) ? Number(quote.spread) : null,
       spreadPoints: Number.isFinite(Number(quote?.spreadPoints)) ? Number(quote.spreadPoints) : null,
@@ -252,7 +259,7 @@ export function useMarketData(instruments, activeSymbol, requestedSymbols = null
       changePercent: quote?.changePercent != null && quote.changePercent !== '' && Number.isFinite(Number(quote.changePercent)) ? Number(quote.changePercent) : null,
       ...itemDirections,
     };
-  }), [directions, gatewayStatus, instruments, market.quotesBySymbol, market.symbolStatusBySymbol, subscribedSet]);
+  }), [directions, gatewayStatus, instruments, market.quotesBySymbol, market.displayQuotesBySymbol, market.symbolStatusBySymbol, subscribedSet]);
 
   const activeQuote = activeSymbol ? market.quotesBySymbol[activeSymbol] : null;
   const activeStreamTick = activeSymbol ? market.ticksBySymbol[activeSymbol] : null;

@@ -83,3 +83,34 @@ test('production V4 Markets uses desktop default-on switch and explicit V3 fallb
  assert.match(component,/className="acg-v4-market-favorite"/);
  assert.match(component,/onClick=\{event=>\{event.stopPropagation\(\);toggleWatch\(item\);\}\}/);
 });
+
+test('V4 keeps historical bid/ask visible while live execution remains unavailable', () => {
+ const previous={bid:1.08321,ask:1.08335,last:1.08328};
+ const stale=v4MarketPricePresentation({
+   symbol:'EURUSD',assetClass:'FOREX',pipSize:0.0001,digits:5,
+   bid:'—',ask:'—',last:'—',isStale:true,live:false,marketState:'WAITING',
+   displayBid:previous.bid,displayAsk:previous.ask,displayLast:previous.last,
+ },true);
+ assert.equal(stale.bid,'1.08321');
+ assert.equal(stale.ask,'1.08335');
+ assert.equal(stale.last,'1.08328');
+ assert.equal(stale.spread,'1.4p');
+ assert.equal(stale.priceSource,'last');
+ const refreshed=v4MarketPricePresentation({
+   symbol:'EURUSD',assetClass:'FOREX',pipSize:0.0001,digits:5,
+   bid:1.08349,ask:1.08361,last:1.08355,live:true,marketState:'LIVE',
+   displayBid:previous.bid,displayAsk:previous.ask,displayLast:previous.last,
+ },true);
+ assert.equal(refreshed.bid,'1.08349');
+ assert.equal(refreshed.priceSource,'live');
+ const notYet=v4MarketPricePresentation({symbol:'EURUSD',assetClass:'FOREX',bid:'—',ask:'—',marketState:'WAITING'},true);
+ assert.equal(notYet.priceSource,'pending');
+ assert.equal(notYet.bid,'—'); // No fabricated prices when no valid quote has ever arrived.
+ const crossed=v4MarketPricePresentation({
+   symbol:'EURUSD',assetClass:'FOREX',digits:5,
+   bid:1.2,ask:1.1,marketState:'LIVE',live:true,
+   displayBid:1.15,displayAsk:1.1502,
+ },true);
+ assert.equal(crossed.priceSource,'last');
+ assert.equal(crossed.bid,'1.15000');
+});

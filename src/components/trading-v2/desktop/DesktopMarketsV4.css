@@ -243,3 +243,7 @@
   position: relative;
   top: auto;
 }
+
+/* Watchlist display-history state: never imply a cached quote is live. */
+.acg-v4-market-row-wrap[data-display-price-source="last"] .acg-v4-market-price{color:#a2a9b3}
+.acg-v4-market-row-wrap[data-display-price-source="pending"] .acg-v4-market-price{color:#757982;letter-spacing:.10em}

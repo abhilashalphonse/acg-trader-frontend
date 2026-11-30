@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { formatInstrumentPrice } from '../../utils/instrumentFormatting.js';
+import { displayQuoteBook } from '../../utils/marketDisplayQuote.js';
 import InstrumentAvatar from './InstrumentAvatar.jsx';
 
 function displaySymbol(item) {
@@ -20,22 +21,23 @@ function displaySymbol(item) {
   return symbol || '—';
 }
 
+function displayBook(item) {
+  const raw=displayQuoteBook(item);
+  if (item?.live === true && raw) return raw;
+  return displayQuoteBook({bid:item?.displayBid,ask:item?.displayAsk});
+}
+
 function spreadLabel(item) {
-  const bid = Number(item?.bid);
-  const ask = Number(item?.ask);
-  if (!item?.subscribed || !Number.isFinite(bid) || !Number.isFinite(ask)) return '—';
-  return formatInstrumentPrice(Math.abs(ask - bid), item);
+  const book=displayBook(item);
+  if (!book) return '···';
+  return formatInstrumentPrice(book.ask - book.bid,item);
 }
 
 function marketStatus(item) {
   if (item?.sessionOpen === false) return { label: 'CLOSED', className: 'text-[#8a9bab]', dot: 'bg-[#101010]' };
-  if (item?.live === true) return { label: 'LIVE', className: 'text-[#42d9a5]', dot: 'bg-[#42d9a5]' };
-  if (item?.isStale === true) return { label: 'STALE', className: 'text-[#e8c35f]', dot: 'bg-[#101010]' };
-
-  const state = String(item?.marketState || 'WAITING').toUpperCase();
-  if (state === 'SUBSCRIPTION_ERROR' || state === 'ERROR') return { label: 'ERROR', className: 'text-[#ff7882]', dot: 'bg-[#ff7882]' };
-  if (state === 'DISCONNECTED') return { label: 'OFFLINE', className: 'text-[#ff7882]', dot: 'bg-[#ff7882]' };
-  return { label: state === 'WAITING' ? 'WAITING' : state, className: 'text-[#71869a]', dot: 'bg-[#101010]' };
+  if (item?.live === true && displayQuoteBook(item)) return { label: 'LIVE', className: 'text-[#42d9a5]', dot: 'bg-[#42d9a5]' };
+  if (displayBook(item)) return { label: 'LAST PRICE', className: 'text-[#8a9bab]', dot: 'bg-[#101010]' };
+  return { label: 'LOADING PRICES', className: 'text-[#71869a]', dot: 'bg-[#101010]' };
 }
 
 export default function WatchlistSection({
@@ -222,8 +224,8 @@ export default function WatchlistSection({
                   </span>
                 </span>
               </span>
-              <strong className="text-right font-mono text-[10px] font-semibold text-[#cbd7df]">{formatInstrumentPrice(item.bid, item)}</strong>
-              <strong className="text-right font-mono text-[10px] font-semibold text-[#9fb2c2]">{formatInstrumentPrice(item.ask, item)}</strong>
+              <strong className="text-right font-mono text-[10px] font-semibold text-[#cbd7df]">{formatInstrumentPrice(displayBook(item)?.bid, item, '···')}</strong>
+              <strong className="text-right font-mono text-[10px] font-semibold text-[#9fb2c2]">{formatInstrumentPrice(displayBook(item)?.ask, item, '···')}</strong>
               <strong className="text-right font-mono text-[9px] font-bold text-[#8397aa]">{spreadLabel(item)}</strong>
             </button>
           );
