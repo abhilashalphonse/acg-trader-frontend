@@ -43,3 +43,35 @@ test('live updates do not change the OHLC selected by a historical crosshair', (
   assert.equal(candleReadout(byTime, next, null), next);
   assert.equal(candleReadout(byTime, next, history.time - 60), null);
 });
+
+test('authoritative REST history removes Friday/holiday filler absent after backend calendar correction', () => {
+  const base=Date.parse('2026-11-27T19:35:00Z') / 1000;
+  const make=(time,close=3500)=>({time,open:close,high:close,low:close,close,complete:true});
+  const older=make(base-300,3498);
+  const beforeClose=make(base,3499);
+  const validLast=make(base+300,3500);
+  const invalidFlat=[0,1,2,3].map(n=>make(base+600+n*300,3500));
+  const monday=make(Date.parse('2026-11-29T23:00:00Z')/1000,3510);
+  const oldSeries=[older,beforeClose,validLast,...invalidFlat,monday];
+  const corrected=[beforeClose,validLast,monday];
+  const refreshed=reconcileLatestCandles(oldSeries,corrected,100);
+  assert.deepEqual(refreshed.map(x=>x.time),[older.time,beforeClose.time,validLast.time,monday.time]);
+  assert.equal(refreshed.some(x=>x.time===invalidFlat[0].time),false);
+  assert.equal(refreshed.at(-1).close,3510);
+});
+
+test('authoritative candle reconciliation preserves newer live revision only at retained timestamps',()=>{
+  const first=Date.parse('2026-11-30T09:00:00Z')/1000;
+  const older=bar({time:first-300,openTimeMs:(first-300)*1000,stateEpoch:2000,stateVersion:1});
+  const live=bar({time:first,openTimeMs:first*1000,stateEpoch:2000,stateVersion:99,close:117});
+  const stale=bar({time:first,openTimeMs:first*1000,stateEpoch:1000,stateVersion:1,close:100});
+  const missing=bar({time:first+300,openTimeMs:(first+300)*1000,stateEpoch:2000,stateVersion:2});
+  const output=reconcileLatestCandles([older,live,missing],[stale],100);
+  assert.deepEqual(output.map(x=>x.time),[older.time,live.time]);
+  assert.equal(output.at(-1).close,117);
+});
+
+test('empty or failed refreshed data never deletes existing in-memory candles',()=>{
+ const series=[bar()];
+ assert.deepEqual(reconcileLatestCandles(series,[],100),normalizeCandleSeries(series));
+});
