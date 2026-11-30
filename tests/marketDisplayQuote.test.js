@@ -13,6 +13,7 @@ test('last-valid cache rejects absent, zero, one-sided, crossed and nonnumeric q
  assert.equal(rememberDisplayQuote(history,{symbol:'EURUSD',bid:null,ask:null,last:null}),history);
  assert.equal(rememberDisplayQuote(history,{symbol:'EURUSD',bid:0,ask:1,last:null}),history);
  assert.equal(rememberDisplayQuote(history,{symbol:'EURUSD',bid:1.1,ask:1.0,last:null}),history);
+ assert.equal(rememberDisplayQuote(history,{symbol:'EURUSD',bid:1.1,ask:1.0,last:1.2}),history);
  assert.equal(rememberDisplayQuote(history,{symbol:'EURUSD',bid:1.1,ask:undefined,last:'—'}),history);
  assert.equal(rememberDisplayQuote(history,old),history);
  assert.deepEqual(displayQuoteBook({bid:null,ask:1.2}),null);
