@@ -72,18 +72,32 @@ export function selectV4Markets({markets=[],category:selected='forex',commodityV
   else rows=rows.sort(compareSymbol);
   return rows;
 }
-export function v4MarketPricePresentation(item,forex=false) {
+export function v4MarketPricePresentation(item, forex=false) {
   const bid=number(item?.bid),ask=number(item?.ask);
-  const ready=bid!==null&&ask!==null&&bid>0&&ask>=bid&&item?.isStale!==true&&item?.marketState!=='SUBSCRIPTION_ERROR';
+  const state=String(item?.marketState||'').toUpperCase();
+  const blocked=['WAITING','STALE','DISCONNECTED','ERROR','SUBSCRIPTION_ERROR','DISABLED','UNAVAILABLE','CLOSED'].includes(state);
+  const liveBook=bid!==null&&ask!==null&&bid>0&&ask>=bid
+    &&item?.isStale!==true&&item?.marketDataAvailable!==false
+    &&item?.sessionOpen!==false&&item?.live!==false&&!blocked;
+  // This fallback is only a last-known UI quote, never an executable book.
+  const cachedBid=number(item?.displayBid),cachedAsk=number(item?.displayAsk);
+  const cachedBook=cachedBid!==null&&cachedAsk!==null&&cachedBid>0&&cachedAsk>=cachedBid;
+  const shownBid=liveBook?bid:cachedBook?cachedBid:null;
+  const shownAsk=liveBook?ask:cachedBook?cachedAsk:null;
   const pip=instrumentPipSize(item);
-  const last=number(item?.last??item?.price??item?.mid);
+  const latestLast=number(item?.last??item?.price??item?.mid);
+  const cachedLast=number(item?.displayLast);
+  const last=latestLast!==null&&latestLast>0&&item?.isStale!==true&&item?.live!==false
+    &&item?.sessionOpen!==false&&!blocked?latestLast:cachedLast!==null&&cachedLast>0?cachedLast:null;
   const chg=change(item);
   return {
-    bid:ready?formatInstrumentPrice(bid,item):'—',
-    ask:ready?formatInstrumentPrice(ask,item):'—',
-    spread:ready&&Number.isFinite(pip)&&pip>0?`${((ask-bid)/pip).toFixed(1)}p`:'—',
-    last:last!==null&&last>0?formatInstrumentPrice(last,item):'—',
+    bid:shownBid!==null?formatInstrumentPrice(shownBid,item):'—',
+    ask:shownAsk!==null?formatInstrumentPrice(shownAsk,item):'—',
+    spread:shownBid!==null&&shownAsk!==null&&Number.isFinite(pip)&&pip>0
+      ? `${((shownAsk-shownBid)/pip).toFixed(1)}p`:'—',
+    last:last!==null?formatInstrumentPrice(last,item):'—',
     change:chg===null?'—':`${chg>=0?'+':''}${chg.toFixed(2)}%`,
     changeValue:chg,
+    priceSource:liveBook?'live':cachedBook?'last':'pending',
   };
 }
