@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="650" viewBox="0 0 1040 650" fill="none">
+<defs>
+ <linearGradient id="glass" x1="0" y1="0" x2="970" y2="520" gradientUnits="userSpaceOnUse">
+  <stop stop-color="#06080e" stop-opacity=".05"/><stop offset=".20" stop-color="#1a242c" stop-opacity=".72"/><stop offset=".36" stop-color="#c4d4e4" stop-opacity=".8"/><stop offset=".46" stop-color="#121921" stop-opacity=".95"/><stop offset=".60" stop-color="#05080b" stop-opacity=".88"/><stop offset=".78" stop-color="#354454" stop-opacity=".5"/><stop offset="1" stop-color="#020304" stop-opacity="0"/>
+ </linearGradient>
+ <linearGradient id="spectrum" x1="90" y1="240" x2="680" y2="530" gradientUnits="userSpaceOnUse">
+  <stop stop-color="#9db6fb" stop-opacity="0"/><stop offset=".14" stop-color="#f8f8ff" stop-opacity=".5"/><stop offset=".20" stop-color="#f3ad40" stop-opacity=".95"/><stop offset=".28" stop-color="#f5e685" stop-opacity=".95"/><stop offset=".35" stop-color="#e8f8fb" stop-opacity=".95"/><stop offset=".44" stop-color="#3795f5" stop-opacity=".9"/><stop offset=".55" stop-color="#bd322e" stop-opacity=".82"/><stop offset=".65" stop-color="#d4b86b" stop-opacity=".72"/><stop offset=".76" stop-color="#dcefff" stop-opacity=".8"/><stop offset="1" stop-color="#07080b" stop-opacity="0"/>
+ </linearGradient>
+ <linearGradient id="sheen" x1="0" y1="100" x2="780" y2="500" gradientUnits="userSpaceOnUse">
+  <stop stop-color="#06090c" stop-opacity="0"/><stop offset=".30" stop-color="#e0e9f7" stop-opacity=".82"/><stop offset=".43" stop-color="#f2f2f5" stop-opacity=".94"/><stop offset=".58" stop-color="#536478" stop-opacity=".66"/><stop offset="1" stop-color="#111318" stop-opacity="0"/>
+ </linearGradient>
+ <linearGradient id="lower" x1="0" y1="380" x2="700" y2="610" gradientUnits="userSpaceOnUse">
+  <stop stop-color="#a1d5fa" stop-opacity=".55"/><stop offset=".14" stop-color="#03070d" stop-opacity=".8"/><stop offset=".29" stop-color="#fcbb40" stop-opacity=".75"/><stop offset=".38" stop-color="#d4e2fc" stop-opacity=".82"/><stop offset=".55" stop-color="#0c1321" stop-opacity=".9"/><stop offset=".72" stop-color="#ad5d45" stop-opacity=".7"/><stop offset="1" stop-color="#040404" stop-opacity="0"/>
+ </linearGradient>
+ <filter id="blur" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="10"/></filter>
+</defs>
+<!-- Refraction ribbon: layered smoky translucent glass and fine spectral glints. -->
+<path d="M-125 55C-49 161 40 245 184 316C323 384 477 402 608 470C737 537 835 608 1005 712L789 680C600 549 498 497 346 470C141 434-23 356-125 260Z" fill="url(#glass)" opacity=".82"/>
+<path d="M-130 83C-49 199 17 263 144 316C297 382 458 406 604 474C720 531 850 629 1010 712C831 652 737 585 621 534C497 479 345 458 209 403C58 343-65 263-130 83Z" fill="url(#lower)" opacity=".61"/>
+<path d="M-128 160C-22 293 66 320 207 372C379 435 527 445 664 515C764 563 864 638 986 709" stroke="url(#sheen)" stroke-width="3.1" opacity=".85"/>
+<path d="M-123 152C-25 282 70 318 208 368C375 426 520 440 665 508C757 555 861 627 1002 707" stroke="url(#spectrum)" stroke-width="11" opacity=".47" filter="url(#blur)"/>
+<path d="M-121 157C-27 278 65 311 212 366C386 426 522 441 667 510C772 561 864 629 1000 708" stroke="url(#spectrum)" stroke-width="5.5" opacity=".83"/>
+<path d="M-123 284C-26 355 97 401 236 427C412 462 529 487 643 548C753 602 819 652 923 715" stroke="url(#sheen)" stroke-width="1.5" opacity=".7"/>
+<path d="M-130 423C18 465 80 502 196 524C332 547 449 531 549 564C635 591 729 654 828 722" fill="url(#lower)" opacity=".55"/>
+<path d="M-120 433C63 495 107 514 240 532C392 551 498 556 630 625C703 661 765 703 824 744" stroke="url(#spectrum)" stroke-width="7" opacity=".75" filter="url(#blur)"/>
+<path d="M-128 436C22 482 115 521 236 535C369 553 505 554 620 613C700 652 769 694 838 737" stroke="url(#sheen)" stroke-width="1.6" opacity=".85"/>
+<path d="M-120 101C-65 186 33 286 151 325" stroke="#dae9f6" stroke-opacity=".35" stroke-width="1.2"/>
+</svg>
