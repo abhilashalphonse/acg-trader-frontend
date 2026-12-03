@@ -316,7 +316,16 @@ export function tradingReducer(state, action) {
       const quotesBySymbol = { ...state.market.quotesBySymbol };
       for (const quote of action.payload || []) {
         const symbol = String(quote?.symbol || '').toUpperCase();
-        if (symbol) quotesBySymbol[symbol] = quote;
+        if (!symbol) continue;
+        const previous = quotesBySymbol[symbol];
+        const previousReceivedAt = Number(previous?.receivedAtMs);
+        const incomingReceivedAt = Number(quote?.receivedAtMs);
+        // REST snapshot / selected recovery may resolve after a newer WS
+        // tick. Never regress an executable quote to that older response.
+        if (Number.isFinite(previousReceivedAt) && previousReceivedAt > 0
+            && (!Number.isFinite(incomingReceivedAt) || incomingReceivedAt <= 0
+              || incomingReceivedAt < previousReceivedAt)) continue;
+        quotesBySymbol[symbol] = quote;
       }
       return { ...state, market: {
         ...state.market,
