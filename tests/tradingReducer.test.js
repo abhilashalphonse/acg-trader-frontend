@@ -297,3 +297,15 @@ test('retains per-symbol market availability from realtime status events', () =>
 
   assert.equal(state.market.symbolStatusBySymbol.AUDCNH.state, 'LIVE');
 });
+
+test('a late REST quote snapshot cannot replace a newer live websocket quote', () => {
+  const realtime = { symbol: 'EURUSD', bid: 1.1010, ask: 1.1012, receivedAtMs: 20000, isStale: false };
+  const oldRest = { symbol: 'EURUSD', bid: 1.1000, ask: 1.1002, receivedAtMs: 10000, isStale: true };
+  const recoveredRest = { symbol: 'EURUSD', bid: 1.1020, ask: 1.1022, receivedAtMs: 30000, isStale: false };
+  const live = tradingReducer(initialTradingState, { type: 'socket/envelope', payload: envelope('market.quote', realtime) });
+  const guarded = tradingReducer(live, { type: 'market/quotes', payload: [oldRest] });
+  assert.deepEqual(guarded.market.quotesBySymbol.EURUSD, realtime);
+  assert.deepEqual(guarded.market.displayQuotesBySymbol.EURUSD.bid, realtime.bid);
+  const updated = tradingReducer(guarded, { type: 'market/quotes', payload: [recoveredRest] });
+  assert.deepEqual(updated.market.quotesBySymbol.EURUSD, recoveredRest);
+});
