@@ -320,11 +320,14 @@ export function tradingReducer(state, action) {
         const previous = quotesBySymbol[symbol];
         const previousReceivedAt = Number(previous?.receivedAtMs);
         const incomingReceivedAt = Number(quote?.receivedAtMs);
-        // REST snapshot / selected recovery may resolve after a newer WS
-        // tick. Never regress an executable quote to that older response.
+        // Late REST replies may not override a newer WebSocket price.
+        // Undated stale/null-quote invalidations must still fail closed.
+        const undatedInvalidation = quote?.isStale === true || quote?.bid == null || quote?.ask == null;
         if (Number.isFinite(previousReceivedAt) && previousReceivedAt > 0
-            && (!Number.isFinite(incomingReceivedAt) || incomingReceivedAt <= 0
-              || incomingReceivedAt < previousReceivedAt)) continue;
+            && ((Number.isFinite(incomingReceivedAt) && incomingReceivedAt > 0
+                  && incomingReceivedAt < previousReceivedAt)
+              || ((!Number.isFinite(incomingReceivedAt) || incomingReceivedAt <= 0)
+                  && !undatedInvalidation))) continue;
         quotesBySymbol[symbol] = quote;
       }
       return { ...state, market: {
