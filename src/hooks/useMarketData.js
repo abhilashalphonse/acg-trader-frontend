@@ -3,6 +3,7 @@ import { marketApi } from '../api/market.js';
 import { useTraderAuth } from './useTraderAuth.js';
 import { useTradingStore } from './useTradingStore.js';
 import { resolveAuthoritativeSessionOpen } from '../utils/marketExecutionAvailability.js';
+import { latestSymbolStatus, shouldRecoverSelectedQuote } from '../utils/selectedQuoteRecovery.js';
 
 function formatPrice(value, digits) {
   if (value === null || value === undefined || value === '' || value === '—') return '—';
@@ -47,7 +48,7 @@ export function useMarketData(instruments, activeSymbol, requestedSymbols = null
   const [directions, setDirections] = useState({});
   const [gatewayStatus, setGatewayStatus] = useState(null);
   const previousQuotesRef = useRef({});
-  const activeRefreshRef = useRef({ symbol: null, at: 0 });
+  const recoveryContextRef = useRef(null);
   const quoteSubscriptionCleanupsRef = useRef(new Map());
 
   const universeSymbols = useMemo(() => [...new Set((instruments || []).map(item => item.symbol).filter(Boolean))], [instruments]);
@@ -59,6 +60,13 @@ export function useMarketData(instruments, activeSymbol, requestedSymbols = null
       .filter(symbol => allowed.has(symbol));
   }, [activeSymbol, requestedSymbols, universeSymbols]);
   const subscribedSet = useMemo(() => new Set(symbols), [symbols]);
+  recoveryContextRef.current = {
+    quote: market.quotesBySymbol[activeSymbol] || null,
+    realtimeStatus: market.symbolStatusBySymbol?.[activeSymbol] || null,
+    gateway: gatewayStateFor(gatewayStatus, activeSymbol),
+    gatewayStatus,
+    instrument: (instruments || []).find(item => item.symbol === activeSymbol) || null,
+  };
 
   useEffect(() => {
     let disposed = false;
@@ -145,33 +153,59 @@ export function useMarketData(instruments, activeSymbol, requestedSymbols = null
     };
   }, [authenticated, connection.status, ingestQuotes, symbols]);
 
+  // Keep a selected instrument recoverable even when the account WebSocket
+  // is 'ready' but its quote stream has silently stopped. The backend remains
+  // responsible for validating provider freshness and every order submission.
   useEffect(() => {
-    if (!activeSymbol || !accessToken) return undefined;
-    const activeInstrument = (instruments || []).find(item => item.symbol === activeSymbol);
-    if (activeInstrument?.sessionOpen === false) return undefined;
-    const gateway = gatewayStateFor(gatewayStatus, activeSymbol);
-    const state = String(gateway?.state || '').toUpperCase();
-    if (!['REFRESHING', 'STALE', 'UNAVAILABLE'].includes(state)) return undefined;
+    if (!activeSymbol || !authenticated || !accessToken) return undefined;
+    let disposed = false;
+    let inFlight = false;
+    let controller = null;
+    let failures = 0;
+    let nextAttemptAt = 0;
 
-    const now = Date.now();
-    const previous = activeRefreshRef.current;
-    if (previous.symbol === activeSymbol && now - previous.at < 2500) return undefined;
-    activeRefreshRef.current = { symbol: activeSymbol, at: now };
-
-    const controller = new AbortController();
-    void marketApi.refreshQuote(activeSymbol, accessToken, controller.signal)
-      .then(response => {
-        if (!controller.signal.aborted && response?.quote) {
+    const recover = async () => {
+      const nowMs = Date.now();
+      if (!shouldRecoverSelectedQuote({ ...recoveryContextRef.current, nowMs })) {
+        failures = 0;
+        return;
+      }
+      if (inFlight || nowMs < nextAttemptAt) return;
+      inFlight = true;
+      controller = new AbortController();
+      // One selected symbol only, bounded retries with backoff; no trade
+      // command is ever issued by this recovery path.
+      nextAttemptAt = nowMs + Math.min(30000, 10000 * 2 ** Math.min(failures, 2));
+      try {
+        const response = await marketApi.refreshQuote(activeSymbol, accessToken, controller.signal);
+        if (disposed || controller.signal.aborted) return;
+        if (response?.recovered === true && response?.quote?.isStale !== true) {
           ingestQuotes([response.quote]);
           setError(null);
+          failures = 0;
+        } else {
+          failures = Math.min(failures + 1, 3);
+          if (failures === 1) console.warn('[ACG Trader] Selected instrument quote recovery is pending', { symbol: activeSymbol });
         }
-      })
-      .catch(nextError => {
-        if (!controller.signal.aborted) setError(nextError);
-      });
-
-    return () => controller.abort();
-  }, [accessToken, activeSymbol, gatewayStatus, ingestQuotes, instruments]);
+      } catch (error) {
+        if (disposed || controller.signal.aborted) return;
+        failures = Math.min(failures + 1, 3);
+        if (failures === 1) console.warn('[ACG Trader] Selected instrument quote recovery failed', {
+          symbol: activeSymbol, code: error?.code || 'QUOTE_RECOVERY_FAILED',
+        });
+      } finally {
+        inFlight = false;
+        controller = null;
+      }
+    };
+    void recover();
+    const timer = window.setInterval(() => { void recover(); }, 3000);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      controller?.abort();
+    };
+  }, [accessToken, activeSymbol, authenticated, ingestQuotes]);
 
   useEffect(() => {
     const updates = {};
@@ -200,16 +234,18 @@ export function useMarketData(instruments, activeSymbol, requestedSymbols = null
     const itemDirections = directions[symbol] || { direction: 'flat', bidDirection: 'flat', askDirection: 'flat' };
     const gateway = gatewayStateFor(gatewayStatus, symbol);
     const realtimeStatus = market.symbolStatusBySymbol?.[symbol] || null;
-    const realtimeState = String(realtimeStatus?.state || '').toUpperCase();
     const polledState = String(gateway?.state || '').toUpperCase();
-    const effectiveState = realtimeState || polledState;
+    // Reconcile market.status events with the newer server-time REST snapshot,
+    // instead of allowing an old WS STALE/DISCONNECTED status to latch forever.
+    const latest = latestSymbolStatus({ realtimeStatus, gateway, gatewayStatus });
+    const effectiveState = latest.state;
     const unavailableStates = ['ERROR', 'SUBSCRIPTION_ERROR', 'DISABLED', 'UNAVAILABLE'];
-    const marketDataAvailable = realtimeState
-      ? !unavailableStates.includes(realtimeState)
-      : gateway?.marketDataAvailable !== false && !unavailableStates.includes(polledState);
-    // Session state is backend-authoritative. Realtime status wins over the
-    // polled snapshot and quote payload; catalog state is compatibility-only.
-    const sessionOpen = resolveAuthoritativeSessionOpen({ realtimeStatus, gateway, quote, instrument });
+    const marketDataAvailable = latest.usePolled || !latest.realtime?.state
+      ? gateway?.marketDataAvailable !== false && !unavailableStates.includes(polledState)
+      : !unavailableStates.includes(effectiveState);
+    const sessionOpen = resolveAuthoritativeSessionOpen({
+      realtimeStatus: latest.realtime, gateway, quote, instrument,
+    });
     const rawStale = quote ? Boolean(quote.isStale) : Boolean(gateway?.isStale ?? true);
     const quoteBelongsToOpenSession = quote ? quote.sessionOpen !== false : false;
     // Exchange session state wins over provider freshness/connection state.

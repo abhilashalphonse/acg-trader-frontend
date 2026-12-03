@@ -316,7 +316,19 @@ export function tradingReducer(state, action) {
       const quotesBySymbol = { ...state.market.quotesBySymbol };
       for (const quote of action.payload || []) {
         const symbol = String(quote?.symbol || '').toUpperCase();
-        if (symbol) quotesBySymbol[symbol] = quote;
+        if (!symbol) continue;
+        const previous = quotesBySymbol[symbol];
+        const previousReceivedAt = Number(previous?.receivedAtMs);
+        const incomingReceivedAt = Number(quote?.receivedAtMs);
+        // Late REST replies may not override a newer WebSocket price.
+        // Undated stale/null-quote invalidations must still fail closed.
+        const undatedInvalidation = quote?.isStale === true || quote?.bid == null || quote?.ask == null;
+        if (Number.isFinite(previousReceivedAt) && previousReceivedAt > 0
+            && ((Number.isFinite(incomingReceivedAt) && incomingReceivedAt > 0
+                  && incomingReceivedAt < previousReceivedAt)
+              || ((!Number.isFinite(incomingReceivedAt) || incomingReceivedAt <= 0)
+                  && !undatedInvalidation))) continue;
+        quotesBySymbol[symbol] = quote;
       }
       return { ...state, market: {
         ...state.market,

@@ -553,10 +553,8 @@ export default function DesktopOrderTicket({
   const marketClosed = market?.sessionOpen === false || String(market?.marketState || '').toUpperCase() === 'CLOSED';
   let warning = null;
   if (marketClosed) warning = 'Market closed · trading resumes when the session opens.';
-  else if (!exposureAllowed) warning = exposureBlockReason;
-  else if (!executableQuote) {
-    warning = 'Trading temporarily unavailable';
-  } else if (executionPlan && !planValidation.valid && !tradePlan?.desktopPendingDraft) warning = planValidation.message;
+  else if (!exposureAllowed) warning = exposureBlockReason === 'Trading temporarily unavailable' ? null : exposureBlockReason;
+  else if (!executableQuote) warning = null; else if (executionPlan && !planValidation.valid && !tradePlan?.desktopPendingDraft) warning = planValidation.message;
   else if (activeSizingMode === 'risk' && !riskSupported) warning = 'Risk sizing is unavailable for this instrument/account currency.';
   else if (activeSizingMode === 'risk' && hasStopLoss && executionSizing?.blockReason === 'MAX_VOLUME') warning = `Selected risk ${money(riskAmount, currency)} requires ${Number(executionSizing?.riskSizing?.requestedRaw).toFixed(2)} lots · instrument maximum ${Number(maxVolume).toFixed(2)}. Reduce risk or adjust SL.`;
   else if (activeSizingMode === 'risk' && hasStopLoss && executionSizing?.blockReason === 'MIN_VOLUME') warning = `Selected risk is below the minimum tradable volume ${Number(minVolume).toFixed(2)} lots.`;

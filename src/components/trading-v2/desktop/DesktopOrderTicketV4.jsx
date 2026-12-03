@@ -242,8 +242,8 @@ export default function DesktopOrderTicketV4({
     :uiMode==='riskPercent'?Number(riskPercent):accountValid?Number(account.equity)*Number(riskPercent)/100:null;
   const activeMode=uiMode==='riskUSD'||uiMode==='riskPercent'?'risk':'lots';
   const marketClosed=market?.sessionOpen===false||String(market?.marketState||'').toUpperCase()==='CLOSED';
-  const quoteState=marketClosed?'Market Closed':validMarket&&exposureAllowed?'Market Open':'Trading temporarily unavailable';
-  const sessionHint=validMarket&&exposureAllowed?'Live prices':!marketClosed&&!validMarket?'Last known prices':'';
+  const quoteState=marketClosed?'Market Closed':validMarket&&exposureAllowed?'Market Open':null;
+  const sessionHint=validMarket&&exposureAllowed?'Live prices':'';
   const entryOptions=[['market','Market'],['limit','Limit'],['stop','Stop']];
   const notice=message=>onNotice(message);
   const normalLots=value=>normalizeVolumeToStep(value,market,{rounding:'nearest'});
@@ -575,7 +575,7 @@ export default function DesktopOrderTicketV4({
         <span>Instrument leverage: {fmt(effectiveLeverage(account,market),0)}x</span>
         <span>Account policy: {capabilities.optionalStopLoss?'Optional SL':'SL required for manual orders'}</span>
       </div>}
-      <div className="v4-session"><span><i style={{background:validMarket&&exposureAllowed?'#23c58b':'#a6a6ae'}}/>{quoteState}</span><span>{sessionHint}</span></div>
+      {quoteState&&<div className="v4-session"><span><i style={{background:validMarket&&exposureAllowed?'#23c58b':'#a6a6ae'}}/>{quoteState}</span><span>{sessionHint}</span></div>}
       <div className="v4-quote-strip">
         <span>Bid <strong>{formatInstrumentPrice(market?.bid,market)}</strong></span>
         <span>Ask <strong>{formatInstrumentPrice(market?.ask,market)}</strong></span>
