@@ -21,6 +21,8 @@ const report = { outcome:'FAIL', checks:[], browser:'Chrome', authPaths:[], prov
   backendSha:process.env.PR72_BACKEND_SHA, blockedReason:null };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const quoteAgeLimits = new Map();
+const expectedProvider = process.env.PR72_MARKET_PROVIDER || 'twelve-data';
+assert(['twelve-data','bybit'].includes(expectedProvider), 'Unsupported acceptance provider');
 const executedCommands = [];
 // In the disposable paired backend, currency conversion uses
 // MARKET_DEFAULT_MAX_QUOTE_AGE_MS=5000; EURUSD's *instrument* policy is 25000.
@@ -56,12 +58,14 @@ async function freshQuote(request, symbol, timeout=60000) {
   const maxQuoteAgeMs = quoteAgeLimits.get(symbol);
   assert(Number.isFinite(maxQuoteAgeMs) && maxQuoteAgeMs > 0, 'Missing backend quote age contract for ' + symbol);
   return waitForExecutableProviderQuote({
+    expectedProvider,
     getQuote: requested => quote(request, requested),
     symbol, maxQuoteAgeMs, timeoutMs: timeout,
   });
 }
 async function freshConversionQuote(request, timeoutMs=60000) {
   return waitForExecutableProviderQuote({
+    expectedProvider,
     getQuote: symbol => quote(request, symbol),
     symbol:'EURUSD',
     maxQuoteAgeMs: FX_CONVERSION_PREFLIGHT_AGE_MS,
