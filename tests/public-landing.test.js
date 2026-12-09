@@ -29,6 +29,9 @@ test('public homepage uses V4 design language and current production capability 
   assert.match(html, /class="acg-cinema-actions"/);
   assert.match(html, /href="\/contact\.html\?topic=enterprise"/);
   assert.match(html, /Start Trading/);
+  assert.ok(html.includes('class="btn btn-white" href="/terminal">Explore Markets'));
+  assert.ok(html.includes('class="mobile-signin" href="/terminal">Explore Markets'));
+  assert.ok(html.includes('class="btn-text" href="/?acg_auth=signin">Log in'));
   assert.match(html, /For Enterprise/);
   const heroCss = readFileSync(new URL('../public/acg-cinema-hero.css', import.meta.url), 'utf8');
   assert.match(heroCss, /\.acg-cinema\{/);

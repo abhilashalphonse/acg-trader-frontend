@@ -1,0 +1,18 @@
+{
+  "id": "/terminal",
+  "name": "ACG Trader",
+  "short_name": "ACG Trader",
+  "start_url": "/terminal",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "/acg-tab-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
