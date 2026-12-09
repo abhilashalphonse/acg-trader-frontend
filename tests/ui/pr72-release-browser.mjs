@@ -12,6 +12,8 @@ if (process.env.CI !== 'true' || process.env.PR72_E2E_DISPOSABLE !== '1'
   || !process.env.PR72_E2E_PRIVATE_DATA || !process.env.PR72_E2E_REPORT) {
   throw Error('PR72 browser acceptance is restricted to disposable CI.');
 }
+const expectedProvider = process.env.PR72_MARKET_PROVIDER || 'twelve-data';
+assert(['twelve-data','mt5'].includes(expectedProvider), 'Unsupported acceptance provider');
 const privateData = JSON.parse(fs.readFileSync(process.env.PR72_E2E_PRIVATE_DATA, 'utf8'));
 const checks = [];
 const record = name => checks.push(name);
@@ -56,12 +58,14 @@ async function freshQuote(request, symbol, timeout=60000) {
   const maxQuoteAgeMs = quoteAgeLimits.get(symbol);
   assert(Number.isFinite(maxQuoteAgeMs) && maxQuoteAgeMs > 0, 'Missing backend quote age contract for ' + symbol);
   return waitForExecutableProviderQuote({
+    expectedProvider,
     getQuote: requested => quote(request, requested),
     symbol, maxQuoteAgeMs, timeoutMs: timeout,
   });
 }
 async function freshConversionQuote(request, timeoutMs=60000) {
   return waitForExecutableProviderQuote({
+    expectedProvider,
     getQuote: symbol => quote(request, symbol),
     symbol:'EURUSD',
     maxQuoteAgeMs: FX_CONVERSION_PREFLIGHT_AGE_MS,
