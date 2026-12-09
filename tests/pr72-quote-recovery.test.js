@@ -178,3 +178,22 @@ test('fails when fresh quotes never arrive and does not silently accept a stale 
     now: () => current, sleep: async ms => { current += ms; }, timeoutMs: 1600,
   }), /did not recover/);
 });
+
+
+test('authenticated recovery re-reads real provider quotes and is bounded', async () => {
+  let now=10000, refreshed=0, reads=0;
+  const recovered=await waitForExecutableProviderQuote({
+    symbol:'BTCUSD',maxQuoteAgeMs:5000,now:()=>now,timeoutMs:3000,
+    sleep:async ms=>{now+=ms;},
+    getQuote:async()=>{reads++;return refreshed?quote({receivedAtMs:now}):null;},
+    refreshQuote:async(symbol,budget)=>{assert.equal(symbol,'BTCUSD');assert.ok(budget<=3000);refreshed++;},
+  });
+  assert.equal(refreshed,1);assert.equal(reads,2);assert.equal(recovered.receivedAtMs,10000);
+  refreshed=0;
+  await assert.rejects(waitForExecutableProviderQuote({
+    symbol:'BTCUSD',maxQuoteAgeMs:5000,now:()=>now,timeoutMs:11000,
+    sleep:async ms=>{now+=ms;},getQuote:async()=>quote({isStale:true}),
+    refreshQuote:async()=>{refreshed++;return quote({receivedAtMs:now});},
+  }),/did not recover/);
+  assert.equal(refreshed,2);
+});

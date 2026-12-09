@@ -20,12 +20,24 @@ export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now
 
 export async function waitForExecutableProviderQuote({
   getQuote, symbol, maxQuoteAgeMs, timeoutMs = 60000,
+  refreshQuote = null,
   now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
 }) {
   const deadline = now() + timeoutMs;
+  let lastRefreshAt = -Infinity;
   while (now() < deadline) {
     const candidate = await getQuote(symbol);
     if (isExecutableProviderQuote(candidate, maxQuoteAgeMs, now())) return candidate;
+    // Use the existing authenticated recovery path for an unselected symbol.
+    // Never accept the refresh response as proof: re-read the backend quote store.
+    if (typeof refreshQuote === 'function' && now() < deadline && now() - lastRefreshAt >= 10000) {
+      lastRefreshAt = now();
+      await refreshQuote(symbol, Math.min(8000, deadline - now()));
+      if (now() < deadline) {
+        const recovered = await getQuote(symbol);
+        if (isExecutableProviderQuote(recovered, maxQuoteAgeMs, now())) return recovered;
+      }
+    }
     const remaining = deadline - now();
     if (remaining <= 0) break;
     await sleep(Math.min(1500, remaining));
