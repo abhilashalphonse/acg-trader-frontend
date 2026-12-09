@@ -1,7 +1,7 @@
 // Recovery is deliberately restricted to explicit pre-execution server rejections:
 // QUOTE_STALE and, only when a caller verifies a fresh conversion quote,
 // ACCOUNT_CURRENCY_CONVERSION_UNAVAILABLE. Transport ambiguity NEVER retries.
-export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now()) {
+export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now(), expectedProvider = 'twelve-data', symbol = quote?.symbol) {
   const bid = Number(quote?.bid);
   const ask = Number(quote?.ask);
   const received = Number(quote?.receivedAtMs);
@@ -9,8 +9,12 @@ export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now
   const ageMs = nowMs - received;
   // Quote liveness is independent of whether the market session is open.
   // Execution permissions remain authoritative in the backend.
+  const source = String(quote?.source || '');
+  const sourceOk = expectedProvider === 'bybit'
+    ? (symbol === 'BTCUSD' || symbol === 'ETHUSD' ? source === 'bybit-inverse' : ['EURUSD','GBPUSD','USDJPY','XAUUSD','XAGUSD'].includes(symbol) && source === 'bybit-linear')
+    : expectedProvider === 'twelve-data' && /twelve-data/i.test(source);
   return quote?.isStale !== true
-    && /twelve-data/i.test(String(quote?.source || ''))
+    && sourceOk
     && Number.isFinite(bid) && Number.isFinite(ask) && bid > 0 && ask >= bid
     && Number.isFinite(received) && received > 0
     && Number.isFinite(maxAge) && maxAge > 0
@@ -19,13 +23,13 @@ export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now
 }
 
 export async function waitForExecutableProviderQuote({
-  getQuote, symbol, maxQuoteAgeMs, timeoutMs = 60000,
+  getQuote, symbol, maxQuoteAgeMs, timeoutMs = 60000, expectedProvider = 'twelve-data',
   now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
 }) {
   const deadline = now() + timeoutMs;
   while (now() < deadline) {
     const candidate = await getQuote(symbol);
-    if (isExecutableProviderQuote(candidate, maxQuoteAgeMs, now())) return candidate;
+    if (isExecutableProviderQuote(candidate, maxQuoteAgeMs, now(), expectedProvider, symbol)) return candidate;
     const remaining = deadline - now();
     if (remaining <= 0) break;
     await sleep(Math.min(1500, remaining));
