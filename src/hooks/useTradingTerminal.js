@@ -10,6 +10,7 @@ import {
   pendingPriceDirection,
 } from '../utils/tradingCommandNormalization.js';
 import { findMobileExecutionOutcome } from '../utils/mobileExecutionRecovery.js';
+import { executePositionClose } from '../utils/positionCloseRecovery.js';
 import { executeWithOrderReconciliation } from '../utils/executionReconciliation.js';
 import { accountValuationPresentation } from '../utils/accountValuationPresentation.js';
 import { pendingProtectionPatchValue } from '../utils/pendingOrderChartMove.js';
@@ -506,20 +507,37 @@ export function useTradingTerminal(markets = []) {
 
   const cancelPendingOrder = useCallback(orderId => run(() => commands.cancelPendingOrder(String(orderId), { accountId: requireAccount(), clientRequestId: commandId('cancel') })), [commands, requireAccount, run]);
 
-  const closePosition = useCallback((positionId, percentage = 100) => {
-    const position = rawPositions.find(item => String(item.id) === String(positionId));
-    if (!position) return Promise.reject(new Error('Open position was not found'));
-    const instrument = instrumentForSymbol(position.symbol);
-    const closeSide = String(position.side || '').toUpperCase() === 'BUY' ? 'SELL' : 'BUY';
-    const requestedPrice = Number(closeSide === 'BUY' ? instrument?.ask : instrument?.bid);
-    return run(() => commands.closePosition(String(positionId), {
-      accountId: requireAccount(),
-      clientOrderId: commandId('close'),
-      volume: partialVolume(position, percentage, instrument),
-      requestedPrice: Number.isFinite(requestedPrice) ? requestedPrice : null,
-      source: sourceForViewport(),
-    }));
-  }, [commands, instrumentForSymbol, rawPositions, requireAccount, run]);
+  const closePosition = useCallback((positionId, percentage = 100) => run(() => {
+    const targetAccountId = requireAccount();
+    const id = String(positionId);
+    return executePositionClose({
+      accountId: targetAccountId,
+      positionId: id,
+      percentage: Number(percentage),
+      prepare: () => {
+        const position = rawPositions.find(item => String(item.id) === id);
+        if (!position) throw new Error('Open position was not found');
+        const instrument = instrumentForSymbol(position.symbol);
+        const closeSide = String(position.side || '').toUpperCase() === 'BUY' ? 'SELL' : 'BUY';
+        const requestedPrice = Number(closeSide === 'BUY' ? instrument?.ask : instrument?.bid);
+        return {
+          accountId: targetAccountId,
+          clientOrderId: commandId('close'),
+          volume: partialVolume(position, percentage, instrument),
+          expectedOpenVolume: String(position.openVolume),
+          requestedPrice: Number.isFinite(requestedPrice) ? requestedPrice : null,
+          source: sourceForViewport(),
+        };
+      },
+      submit: command => commands.closePosition(id, command),
+      findOrder: async clientOrderId => {
+        const response = await commands.historyOrders(targetAccountId, { limit: 100 });
+        return (response?.items || []).find(item => item.clientOrderId === clientOrderId
+          && String(item.targetPositionId) === id && item.status === 'FILLED') || null;
+      },
+      refresh: () => requestSnapshot([targetAccountId]),
+    });
+  }), [commands, instrumentForSymbol, rawPositions, requestSnapshot, requireAccount, run]);
 
   const closeAllPositions = useCallback(() => run(() => commands.closeAllPositions(requireAccount(), { accountId: requireAccount(), clientRequestId: commandId('close-all'), source: sourceForViewport() })), [commands, requireAccount, run]);
 
