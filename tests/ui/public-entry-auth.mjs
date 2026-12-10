@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import process from 'node:process';
 import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {mkdir} from 'node:fs/promises';
@@ -21,15 +22,16 @@ try{
    await page.route('https://*.supabase.co/**',route=>route.abort());
    const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'No horizontal overflow');
    await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
-   await page.waitForURL('**/acg-landing-v6.html');
+   await page.waitForURL(origin+'/');
    await page.locator('.acg-cinema-primary').waitFor();
    assert.equal(await page.locator('.acg-cinema-primary').getAttribute('href'),'/terminal');
-   assert.equal(await page.locator('.acg-cinema-secondary').getAttribute('href'),'/?acg_auth=signup');
+   assert.equal(await page.locator('.acg-cinema-secondary').getAttribute('href'),'/signup');
    await fit();
    await page.screenshot({path:'artifacts/public-entry-home-'+width+'.png'});
    const login=width<500?page.locator('.mobile-quick-login'):page.locator('.header-actions .btn-text');
    await login.click();
    await page.getByRole('heading',{name:'Welcome back.'}).waitFor();
+   assert.equal(new URL(page.url()).pathname,'/login');
    await page.getByLabel('Email',{exact:true}).waitFor();
    await fit();
    if(width<500){
@@ -40,7 +42,10 @@ try{
    await page.screenshot({path:'artifacts/public-entry-login-'+width+'.png'});
    await page.getByRole('button',{name:'Create an account'}).click();
    await page.getByRole('heading',{name:'Create your account.'}).waitFor();
-   assert.equal(new URL(page.url()).searchParams.get('acg_auth'),'signup');
+   assert.equal(new URL(page.url()).pathname,'/signup');
+   assert.equal(new URL(page.url()).search,'');
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.getByRole('heading',{name:'Create your account.'}).waitFor();
    assert.equal(new URL(page.url()).searchParams.has('acg_onboarding_audit'),false);
    await fit();
    await page.screenshot({path:'artifacts/public-entry-signup-'+width+'.png'});
@@ -48,10 +53,12 @@ try{
    await page.getByRole('heading',{name:'Welcome back.'}).waitFor();
    await page.getByRole('button',{name:'Forgot password?'}).click();
    await page.getByRole('heading',{name:'Reset your password'}).waitFor();
+   assert.equal(new URL(page.url()).pathname,'/forgot-password');
    await page.getByRole('link',{name:'Continue as guest'}).click();
    await page.locator('[data-acg-guest-workspace="true"]').waitFor({timeout:25000});
    await page.locator('[data-acg-gated="account"]').click();
    await page.getByText('Tenant ID / identifier',{exact:true}).waitFor({timeout:25000});
+   assert.equal(new URL(page.url()).pathname,'/login/broker');
    await fit();
    await page.getByRole('link',{name:'Back to charts'}).click();
    await page.locator('[data-acg-guest-workspace="true"]').waitFor({timeout:25000});

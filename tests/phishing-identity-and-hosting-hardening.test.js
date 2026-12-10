@@ -36,7 +36,7 @@ test('each sign-in mode states the correct credentials and offers a security exp
 test('public marketing links to enabled personal demo and retains account-security disclosures', () => {
   const landing = source('public/acg-landing-v6.html');
   assert.match(landing, /Simulated trading for authorized accounts/);
-  assert.match(landing, /href="\/\?acg_auth=signup"/);
+  assert.match(landing, /href="\/signup"/);
   assert.match(landing, /href="\/account-security\.html"/);
   assert.match(landing, /ACG-MANAGEMENT, UNIPESSOAL LDA/);
 });

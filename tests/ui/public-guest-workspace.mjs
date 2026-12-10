@@ -80,17 +80,19 @@ try{
     assert.deepEqual(errors,[],'No chart React errors');
     assert.deepEqual(unauthorizedCalls,[],'No privileged market/order requests');
     assert.deepEqual(ws,[],'No trading websocket');
-    assert.equal(await guest.locator('[data-acg-gated="demo"]').getAttribute('href'),'/?acg_auth=signup');
-    assert.equal(await guest.locator('[data-acg-gated="account"]').getAttribute('href'),'/terminal?acg_connect_prop=1');
+    assert.equal(await guest.locator('[data-acg-gated="demo"]').getAttribute('href'),'/signup');
+    assert.equal(await guest.locator('[data-acg-gated="account"]').getAttribute('href'),'/login/broker');
   }finally{await page.close();}
  }
  const secure=await browser.newPage();
  try{
   await secure.goto(origin+'/terminal?acg_login=1',{waitUntil:'domcontentloaded'});
   await secure.getByRole('button',{name:'Sign in',exact:true}).waitFor({timeout:25000});
+  assert.equal(new URL(secure.url()).pathname,'/login/funded');
   assert.equal(await secure.locator('[data-acg-guest-workspace]').count(),0);
   await secure.goto(origin+'/terminal?acg_connect_prop=1',{waitUntil:'domcontentloaded'});
   await secure.getByText('Tenant ID / identifier').waitFor({timeout:25000});
+  assert.equal(new URL(secure.url()).pathname,'/login/broker');
   assert.equal(await secure.locator('[data-acg-guest-workspace]').count(),0);
  }finally{await secure.close();}
  console.log('PUBLIC_GUEST_ACCEPTANCE_PASS');

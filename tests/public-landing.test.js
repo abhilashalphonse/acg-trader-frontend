@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shouldOpenLandingPreview, shouldOpenStandaloneAuth, shouldOpenPublicHome } from '../src/landing/landing-routing.js';
+import { shouldOpenLandingPreview, shouldOpenStandaloneAuth, shouldOpenPublicHome, canonicalLegacyEntry, authModeForPath } from '../src/landing/landing-routing.js';
 
 test('approved landing preview is opt-in and never intercepts federation or terminal audits', () => {
   assert.equal(shouldOpenLandingPreview(''), false);
@@ -31,7 +31,7 @@ test('public homepage uses V4 design language and current production capability 
   assert.match(html, /Start Trading/);
   assert.ok(html.includes('class="btn btn-white" href="/terminal">Explore Markets'));
   assert.ok(html.includes('class="mobile-signin" href="/terminal">Explore Markets'));
-  assert.ok(html.includes('class="btn-text" href="/?acg_auth=signin">Log in'));
+  assert.ok(html.includes('class="btn-text" href="/login">Log in'));
   assert.match(html, /For Enterprise/);
   const heroCss = readFileSync(new URL('../public/acg-cinema-hero.css', import.meta.url), 'utf8');
   assert.match(heroCss, /\.acg-cinema\{/);
@@ -52,14 +52,14 @@ test('public homepage uses V4 design language and current production capability 
   assert.match(html, /color-scheme:dark/);
   assert.match(html, /Simulated trading for authorized accounts/);
   assert.match(html, /not a broker/);
-  assert.match(html, /href="\/terminal\?acg_login=1"/);
-  assert.match(html, /href="\/terminal\?acg_connect_prop=1"/);
+  assert.match(html, /href="\/login\/funded"/);
+  assert.match(html, /href="\/login\/broker"/);
   for (const anchor of ['platform', 'features', 'market-intro', 'market-movers', 'access']) {
     assert.ok(html.includes('id="' + anchor + '"'), anchor);
   }
   assert.doesNotMatch(html, /coming soon|in development|roadmap|white label|free tier|futures|options/i);
-  assert.match(html, /href="\/\?acg_auth=signup"/);
-  assert.match(html, /href="\/\?acg_auth=signin"/);
+  assert.match(html, /href="\/signup"/);
+  assert.match(html, /href="\/login"/);
   assert.match(html, /id="experience"/);
   assert.match(html, /class="mobile-story"/);
   assert.match(html, /class="market-film"/);
@@ -220,9 +220,9 @@ test('public homepage uses V4 design language and current production capability 
   assert.ok(heroCss.includes('min-height:max(620px,100svh)'));
   assert.doesNotMatch(html, /acg-motion-panorama|acg-motion-emblem|film-experience|hero-ambient-video/);
   assert.match(html, /prefers-reduced-motion:reduce/);
-  assert.match(html, /<script src="\/acg-landing-motion\.js\?v=20261121-mobile-recovery1" defer><\/script>/);
+  assert.match(html, /<script src="\/acg-landing-motion\.js\?v=20261210-clean-routes" defer><\/script>/);
   const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]);
-  assert.deepEqual(scripts, ['<script src="/acg-landing-motion.js?v=20261121-mobile-recovery1" defer>']);
+  assert.deepEqual(scripts, ['<script src="/acg-landing-motion.js?v=20261210-clean-routes" defer>']);
   const motion = readFileSync(new URL('../public/acg-landing-motion.js', import.meta.url), 'utf8');
   assert.match(motion, /IntersectionObserver/);
   assert.match(motion, /prefers-reduced-motion: reduce/);
@@ -270,14 +270,14 @@ test('Try Demo uses first-party personal session without Supabase tenant/partner
   assert.doesNotMatch(ui, /selectOrganization|orgs\.map|tenantId/);
   assert.match(ui, /\$100,000 virtual/);
   assert.doesNotMatch(ui, /acg-auth-footer/);
-  assert.match(ui, /href="\/terminal\?acg_connect_prop=1"/); // Separate provider route; never link tenants inside the personal auth flow.
+  assert.match(ui, /href="\/login\/broker"/); // Separate provider route; never link tenants inside the personal auth flow.
   assert.match(ui, /supabaseOnboardingEnabled/);
 });
 
 test('V6 is the default homepage but never intercepts partner launch or active trading', () => {
   assert.equal(shouldOpenPublicHome('/', ''), true);
   assert.equal(shouldOpenPublicHome('/', '?acg_landing_audit=0'), true);
-  assert.equal(shouldOpenPublicHome('/', '', true), false);
+  assert.equal(shouldOpenPublicHome('/', '', true), true, 'home is public even with an existing terminal session');
   for (const query of ['?ticket=launch', '?acg_ticket=launch', '?acg_login=1',
     '?acg_connect_prop=1', '?acg_terminal=1', '?acg_v4_audit=1',
     '?acg_v4_audit=0', '?acg_mobile_audit=1', '?acg_mobile_audit=0',
@@ -297,8 +297,8 @@ test('public marketing keeps tenant-native and federation entry with no Supabase
   const router = readFileSync(new URL('../src/main.jsx', import.meta.url), 'utf8');
   const auth = readFileSync(new URL('../src/auth/AuthProvider.jsx', import.meta.url), 'utf8');
   const signup = readFileSync(new URL('../src/components/StandaloneAuthPage.jsx', import.meta.url), 'utf8');
-  assert.match(html, /href="\/terminal\?acg_connect_prop=1"/);
-  assert.match(html, /href="\/terminal\?acg_login=1"/);
+  assert.match(html, /href="\/login\/broker"/);
+  assert.match(html, /href="\/login\/funded"/);
   assert.match(router, /shouldOpenPublicHome/);
   assert.match(router, /shouldOpenStandaloneAuth/);
   assert.match(auth, /exchangeFederationTicket/);
@@ -311,14 +311,14 @@ test('new domain uses canonical terminal deep links without breaking legacy fund
   const html = readFileSync(new URL('../public/acg-landing-v6.html', import.meta.url), 'utf8');
   const authPage = readFileSync(new URL('../src/components/StandaloneAuthPage.jsx', import.meta.url), 'utf8');
   const nativeGate = readFileSync(new URL('../src/components/SessionGate.jsx', import.meta.url), 'utf8');
-  assert.ok(html.includes('href="/terminal?acg_login=1"'));
-  assert.ok(html.includes('href="/terminal?acg_connect_prop=1"'));
-  assert.ok(html.includes('href="/?acg_auth=signup"'));
-  assert.ok(html.includes('href="/?acg_auth=signin"'));
+  assert.ok(html.includes('href="/login/funded"'));
+  assert.ok(html.includes('href="/login/broker"'));
+  assert.ok(html.includes('href="/signup"'));
+  assert.ok(html.includes('href="/login"'));
   assert.ok(!html.includes('href="/?acg_login=1"'));
   assert.ok(!html.includes('href="/?acg_connect_prop=1"'));
-  assert.ok(authPage.includes('href="/terminal?acg_login=1"'));
-  assert.ok(nativeGate.includes('href="/terminal?acg_login=1"'));
+  assert.ok(authPage.includes('href="/login/funded"'));
+  assert.ok(nativeGate.includes('href="/login/funded"'));
   assert.equal(shouldOpenPublicHome('/', ''), true, 'bare home remains the public landing');
   for (const query of ['', '?acg_login=1', '?acg_connect_prop=1', '?ticket=legacy-launch', '?acg_ticket=legacy-launch']) {
     assert.equal(shouldOpenPublicHome('/terminal', query), false, 'terminal path never redirects to landing');
@@ -326,4 +326,19 @@ test('new domain uses canonical terminal deep links without breaking legacy fund
   for (const query of ['?acg_login=1', '?acg_connect_prop=1', '?ticket=legacy-launch', '?acg_ticket=legacy-launch']) {
     assert.equal(shouldOpenPublicHome('/', query), false, 'old root launch links remain backward compatible');
   }
+});
+
+test('canonical public URLs preserve older explicit account links and protected launches',()=>{
+ for(const [path,mode] of [['/login','signin'],['/signup','signup'],['/forgot-password','recover']]){
+  assert.equal(shouldOpenStandaloneAuth(path,''),true);assert.equal(authModeForPath(path),mode);
+ }
+ assert.equal(shouldOpenStandaloneAuth('/login/funded',''),false);
+ assert.equal(shouldOpenStandaloneAuth('/login/broker',''),false);
+ assert.equal(canonicalLegacyEntry('/','?acg_auth=signup&acg_onboarding_audit=1'),'/signup');
+ assert.equal(canonicalLegacyEntry('/terminal','?acg_login=1'),'/login/funded');
+ assert.equal(canonicalLegacyEntry('/terminal','?acg_connect_prop=1'),'/login/broker');
+ assert.equal(canonicalLegacyEntry('/','?acg_auth=signin&ref=x','#top'),'/login?ref=x#top');
+ assert.equal(canonicalLegacyEntry('/','?ticket=opaque&acg_login=1'),null);
+ assert.equal(canonicalLegacyEntry('/terminal','?acg_login=1&acg_v4_audit=0'),null);
+ assert.equal(canonicalLegacyEntry('/auth/callback','?code=opaque'),null);
 });

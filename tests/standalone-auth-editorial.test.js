@@ -20,7 +20,7 @@ test('standalone auth uses the approved editorial message without changing sessi
  assert.match(jsx, /aria-label=\{visible \? 'Hide password' : 'Show password'\}/);
  assert.ok(jsx.includes('/account-security.html'));
  assert.match(jsx, /href="\/terminal" className="acg-auth-link-muted acg-auth-chart-link"/);
- assert.match(jsx, /href="\/terminal\?acg_connect_prop=1"/);
+ assert.match(jsx, /href="\/login\/broker"/);
  assert.match(jsx, /Continue as guest/);
  assert.doesNotMatch(jsx, /url\.searchParams\.set\('acg_onboarding_audit'/);
 });
