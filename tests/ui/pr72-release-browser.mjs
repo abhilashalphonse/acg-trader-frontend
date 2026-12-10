@@ -12,12 +12,14 @@ if (process.env.CI !== 'true' || process.env.PR72_E2E_DISPOSABLE !== '1'
   || !process.env.PR72_E2E_PRIVATE_DATA || !process.env.PR72_E2E_REPORT) {
   throw Error('PR72 browser acceptance is restricted to disposable CI.');
 }
+const expectedProvider = process.env.PR72_MARKET_PROVIDER || 'twelve-data';
+assert(['twelve-data','mt5'].includes(expectedProvider), 'Unsupported acceptance provider');
 const privateData = JSON.parse(fs.readFileSync(process.env.PR72_E2E_PRIVATE_DATA, 'utf8'));
 const checks = [];
 const record = name => checks.push(name);
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] });
+const browser = await chromium.launch({ ...(process.env.PR72_USE_BUNDLED_CHROMIUM === '1' ? {} : {channel:'chrome'}), headless: true, args: ['--no-sandbox'] });
 const report = { outcome:'FAIL', checks:[], browser:'Chrome', authPaths:[], providerLive:false,
-  credentialPersistence:false, frontendSha:process.env.PR72_FRONTEND_SHA,
+  credentialPersistence:false, provider:expectedProvider, frontendSha:process.env.PR72_FRONTEND_SHA,
   backendSha:process.env.PR72_BACKEND_SHA, blockedReason:null };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const quoteAgeLimits = new Map();
@@ -60,11 +62,12 @@ async function freshQuote(request, symbol, token, timeout=60000) {
   let accountAuthStatus = null;
   try {
     return await waitForExecutableProviderQuote({
+      expectedProvider,
       getQuote: requested => quote(request, requested),
       symbol, maxQuoteAgeMs, timeoutMs: timeout,
       // BTC may not be the selected/priority chart. Request genuine provider recovery
       // through the normal protected endpoint; FX conversion recovery stays unchanged.
-      refreshQuote: symbol === 'BTCUSD' ? async (requested, budget) => {
+      refreshQuote: expectedProvider === 'twelve-data' && symbol === 'BTCUSD' ? async (requested, budget) => {
         try {
           const response = await request.post(api+'/v1/market/quote/refresh', {
             headers:{Authorization:'Bearer '+token}, data:{symbol:requested},
@@ -100,6 +103,7 @@ async function freshQuote(request, symbol, token, timeout=60000) {
 }
 async function freshConversionQuote(request, timeoutMs=60000) {
   return waitForExecutableProviderQuote({
+    expectedProvider,
     getQuote: symbol => quote(request, symbol),
     symbol:'EURUSD',
     maxQuoteAgeMs: FX_CONVERSION_PREFLIGHT_AGE_MS,

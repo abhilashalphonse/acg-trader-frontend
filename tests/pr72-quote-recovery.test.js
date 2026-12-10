@@ -197,3 +197,17 @@ test('authenticated recovery re-reads real provider quotes and is bounded', asyn
   }),/did not recover/);
   assert.equal(refreshed,2);
 });
+
+
+test('MT5 acceptance requires genuine streaming source and fresh provider event time', () => {
+  const now=100000;
+  const native={source:'mt5',bid:60000,ask:60001,receivedAtMs:now,providerTimestampMs:now,isStale:false};
+  const ok=patch=>isExecutableProviderQuote({...native,...patch},5000,now,'mt5');
+  assert.equal(ok({}),true);
+  for(const patch of [{source:'mt5-rest'},{source:'twelve-data'},{providerTimestampMs:null},{providerTimestampMs:now-6000},{providerTimestampMs:now+6000},{receivedAtMs:now-6000},{bid:60002},{isStale:true}])assert.equal(ok(patch),false);
+});
+test('MT5 waiter rejects REST snapshots and accepts only genuine streaming ticks',async()=>{
+ let now=100000,calls=0;
+ const result=await waitForExecutableProviderQuote({symbol:'BTCUSD',expectedProvider:'mt5',maxQuoteAgeMs:5000,now:()=>now,sleep:async ms=>{now+=ms;},getQuote:async()=>({source:++calls===1?'mt5-rest':'mt5',bid:1,ask:2,providerTimestampMs:now,receivedAtMs:now})});
+ assert.equal(result.source,'mt5');assert.equal(calls,2);
+});

@@ -1,16 +1,23 @@
 // Recovery is deliberately restricted to explicit pre-execution server rejections:
 // QUOTE_STALE and, only when a caller verifies a fresh conversion quote,
 // ACCOUNT_CURRENCY_CONVERSION_UNAVAILABLE. Transport ambiguity NEVER retries.
-export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now()) {
+export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now(), expectedProvider = 'twelve-data') {
   const bid = Number(quote?.bid);
   const ask = Number(quote?.ask);
   const received = Number(quote?.receivedAtMs);
   const maxAge = Number(maxQuoteAgeMs);
   const ageMs = nowMs - received;
+  const source = String(quote?.source || '');
+  const eventTime = Number(quote?.providerTimestampMs);
+  const eventAge = nowMs - eventTime;
+  const sourceOk = expectedProvider === 'mt5'
+    ? source === 'mt5' && Number.isFinite(eventTime) && eventTime > 0
+      && eventAge >= -5000 && eventAge < maxAge - Math.min(250, maxAge * 0.1)
+    : expectedProvider === 'twelve-data' && /twelve-data/i.test(source);
   // Quote liveness is independent of whether the market session is open.
   // Execution permissions remain authoritative in the backend.
   return quote?.isStale !== true
-    && /twelve-data/i.test(String(quote?.source || ''))
+    && sourceOk
     && Number.isFinite(bid) && Number.isFinite(ask) && bid > 0 && ask >= bid
     && Number.isFinite(received) && received > 0
     && Number.isFinite(maxAge) && maxAge > 0
@@ -20,14 +27,14 @@ export function isExecutableProviderQuote(quote, maxQuoteAgeMs, nowMs = Date.now
 
 export async function waitForExecutableProviderQuote({
   getQuote, symbol, maxQuoteAgeMs, timeoutMs = 60000,
-  refreshQuote = null,
+  refreshQuote = null, expectedProvider = 'twelve-data',
   now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
 }) {
   const deadline = now() + timeoutMs;
   let lastRefreshAt = -Infinity;
   while (now() < deadline) {
     const candidate = await getQuote(symbol);
-    if (isExecutableProviderQuote(candidate, maxQuoteAgeMs, now())) return candidate;
+    if (isExecutableProviderQuote(candidate, maxQuoteAgeMs, now(), expectedProvider)) return candidate;
     // Use the existing authenticated recovery path for an unselected symbol.
     // Never accept the refresh response as proof: re-read the backend quote store.
     if (typeof refreshQuote === 'function' && now() < deadline && now() - lastRefreshAt >= 10000) {
@@ -35,7 +42,7 @@ export async function waitForExecutableProviderQuote({
       await refreshQuote(symbol, Math.min(8000, deadline - now()));
       if (now() < deadline) {
         const recovered = await getQuote(symbol);
-        if (isExecutableProviderQuote(recovered, maxQuoteAgeMs, now())) return recovered;
+        if (isExecutableProviderQuote(recovered, maxQuoteAgeMs, now(), expectedProvider)) return recovered;
       }
     }
     const remaining = deadline - now();
