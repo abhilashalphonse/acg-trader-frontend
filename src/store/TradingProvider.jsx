@@ -108,9 +108,11 @@ export function TradingProvider({ children }) {
     }
   }, [ensureFreshAccessToken, refreshSession]);
 
-  const executeCommand = useCallback(async executor => {
+  const executeCommand = useCallback(async (executor, { applyReplay = true } = {}) => {
     const result = await withTraderToken(executor);
-    if (result && typeof result === 'object') dispatch({ type: 'trading/command-result', payload: result });
+    if (result && typeof result === 'object' && (applyReplay || !result.idempotentReplay)) {
+      dispatch({ type: 'trading/command-result', payload: result });
+    }
     return result;
   }, [withTraderToken]);
 
@@ -129,7 +131,10 @@ export function TradingProvider({ children }) {
     updatePositionProtection: (positionId, command, signal) => executeCommand(token => tradingApi.updatePositionProtection(token, positionId, command, signal)),
     movePositionToBreakEven: (positionId, command, signal) => executeCommand(token => tradingApi.movePositionToBreakEven(token, positionId, command, signal)),
     configureTrailingStop: (positionId, command, signal) => executeCommand(token => tradingApi.configureTrailingStop(token, positionId, command, signal)),
-    closePosition: (positionId, command, signal) => executeCommand(token => tradingApi.closePosition(token, positionId, command, signal)),
+    closePosition: (positionId, command, signal) => executeCommand(
+      token => tradingApi.closePosition(token, positionId, command, signal),
+      { applyReplay: false },
+    ),
     reversePosition: (positionId, command, signal) => executeCommand(token => tradingApi.reversePosition(token, positionId, command, signal)),
     closeAllPositions: (accountId, command, signal) => executeCommand(token => tradingApi.closeAllPositions(token, accountId, command, signal)),
   }), [executeCommand, withTraderToken]);
