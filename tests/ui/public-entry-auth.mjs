@@ -5,8 +5,10 @@ import {createServer} from 'node:http';
 import {setTimeout as delay} from 'node:timers/promises';
 import {mkdir} from 'node:fs/promises';
 import {chromium,webkit,devices} from 'playwright';
+import {createPublicMarketFixture} from './public-market-fixture.mjs';
 const ios=process.env.ACG_TEST_WEBKIT==='1';
 const origin='http://127.0.0.1:5198';
+const publicFixture=createPublicMarketFixture(origin);
 // Exercise a production build, not Vite's on-demand module/HMR graph.
 const env={...process.env,VITE_ACG_EXECUTION_V4_ENABLED:'true',VITE_ACG_SUPABASE_AUTH_ENABLED:'true',
  VITE_ACG_TRADER_API_BASE:'http://127.0.0.1:65534',VITE_ACG_TRADER_WS_URL:'ws://127.0.0.1:65534'};
@@ -21,6 +23,7 @@ let holdRefresh=false;
 const held=new Set();
 const releaseHeld=()=>{holdRefresh=false;for(const finish of held)finish();held.clear();};
 const api=createServer((req,res)=>{
+ if(publicFixture.serve(req,res))return;
  const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true',
   'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'x-acg-refresh, authorization, content-type',
   'Content-Type':'application/json','Cache-Control':'no-store'};
@@ -69,9 +72,11 @@ try{
    await guest.locator('canvas').first().waitFor({state:'visible',timeout:25000});
    assert.equal(new URL(page.url()).pathname,'/terminal');
    assert.equal(new URL(page.url()).search,'');
-   assert.equal(await guest.getByText('SAMPLE CHART DATA').count(),1);
-   await guest.locator('[data-acg-local-sample-icon]').waitFor({state:'visible'});
-   assert.equal(await guest.locator('[data-acg-chart-session-button]').count(),0);
+   await guest.locator('[data-acg-chart-history-ready="true"]').waitFor({state:'visible',timeout:25000});
+   assert.equal(await guest.getByText('SAMPLE CHART DATA').count(),0);
+   await guest.locator('[data-acg-local-sample-icon]').first().waitFor({state:'visible'});
+   await guest.locator('[data-acg-public-quote]').waitFor({state:'visible'});
+   await page.waitForFunction(()=>document.querySelector('[data-acg-public-market-status]')?.textContent==='Live');
    await fit();
   };
   const follow=async(link,path)=>{
@@ -92,9 +97,11 @@ try{
    for(let i=0;i<80&&refreshes===before;i++)await delay(25);
    assert.ok(refreshes>before && held.size>0,'Guest chart must render before session verification responds');
    assert.equal(await guest.getByRole('button',{name:'Select market'}).count(),1);
+   const initialQuote=await guest.locator('[data-acg-public-quote]').textContent();
+   await page.waitForFunction(previous=>document.querySelector('[data-acg-public-quote]')?.textContent!==previous,initialQuote,{timeout:10000});
    for(const name of [/Gold/,/Bitcoin/,/Euro/]){
     await guest.getByRole('button',{name:'Select market'}).click();
-    await guest.getByRole('group',{name:'Select sample instrument'}).getByRole('button',{name}).click();
+    await guest.getByRole('group',{name:'Select instrument'}).getByRole('button',{name}).click();
     await guestReady();
    }
    releaseHeld();
@@ -166,7 +173,7 @@ try{
    await page.getByRole('status',{name:'Loading ACG Trader'}).waitFor({state:'visible'});
    for(let i=0;i<80&&refreshes===beforeReturning;i++)await delay(25);
    assert.ok(refreshes>beforeReturning&&held.size>0);
-   assert.equal(await guest.count(),0,'Returning users must not see sample charts during verification');
+   assert.equal(await guest.count(),0,'Returning users must not see public charts during verification');
    releaseHeld();
    await guestReady();
    assert.equal(await page.evaluate(()=>localStorage.getItem('acg-trader-terminal-session-present-v1')),null,'Rejected session clears hint');
@@ -184,8 +191,10 @@ try{
    await guestReady();
    assert.deepEqual(errors,[],'No uncaught browser errors');
    assert.deepEqual(sockets,[],'Guest must never subscribe to trading WebSockets');
-   assert.deepEqual(forbidden,[],'Only the session refresh endpoint may be requested by guests');
+   assert.deepEqual(forbidden,[],'No account APIs or private market APIs may be requested by guests');
    assert.deepEqual(guestExternal,[],'Guest chart artwork must not depend on third-party network requests');
+   assert.deepEqual(publicFixture.violations,[],'Public requests are GET-only and carry no credentials');
+   assert.ok(publicFixture.calls.some(x=>x.endsWith('/candles'))&&publicFixture.sentUpdates>0,'History and stream exercised');
   }catch(error){
    console.error('PUBLIC_ENTRY_FAILURE',JSON.stringify({stage,url:new URL(page.url()).pathname,errors,failed,refreshes,forbidden}));
    // Only a test browser with no customer credentials is captured.

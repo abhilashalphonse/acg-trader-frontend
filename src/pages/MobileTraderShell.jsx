@@ -117,7 +117,7 @@ function fillEvent(result, fallback) {
   };
 }
 
-export default function MobileTraderShell({ market, tick, markets = [], activeSymbol, onSelectSymbol = () => {}, watchlists = null, onViewportQuoteSymbolsChange = () => {}, mobileAudit = false, staffAiPreview = false, staffAiRuntime = null }) {
+export default function MobileTraderShell({ market, tick, markets = [], activeSymbol, onSelectSymbol = () => {}, watchlists = null, onViewportQuoteSymbolsChange = () => {}, mobileAudit = false, staffAiPreview = false, staffAiRuntime = null, publicChartHandoff = null }) {
   const shellRef = useRef(null);
   const noticeTimerRef = useRef(null);
   const executionDismissRef = useRef(null);
@@ -136,9 +136,9 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
   const auditAccount = useMemo(() => mobileAudit ? { ...account, conversionMarkets: markets } : account, [account, markets, mobileAudit]);
   const readOnly = String(account?.status || '').toUpperCase() === 'BREACHED';
 
-  const [timeframe, setTimeframe] = useState(prefsRef.current.timeframe || '1m');
+  const [timeframe, setTimeframe] = useState(()=>({M1:'1m',M5:'5m',M15:'15m',M30:'30m',H1:'1H',H4:'4H',D1:'1D',W1:'1W'}[publicChartHandoff?.timeframe]||prefsRef.current.timeframe||'1m'));
   useEffect(()=>{const select=e=>setTimeframe(e.detail);window.addEventListener('acg-alert-timeframe',select);return()=>window.removeEventListener('acg-alert-timeframe',select);},[]);
-  const [chartMode, setChartMode] = useState(prefsRef.current.chartMode || 'candles');
+  const [chartMode, setChartMode] = useState(publicChartHandoff?.chartMode || prefsRef.current.chartMode || 'candles');
   const [selectedTool, setSelectedTool] = useState('cursor');
   const favorite = watchlists?.isWatched?.(activeSymbol) === true;
   const setFavorite = () => watchlists?.toggleSymbol?.(activeSymbol);

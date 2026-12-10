@@ -2,7 +2,7 @@
 
 Canonical URLs: homepage `/`, sign-in `/login`, registration `/signup`, terminal `/terminal`, password recovery `/forgot-password`, ACG Funded `/login/funded` and authorized broker/prop `/login/broker`. Legacy account launch links and the existing Supabase OAuth callback remain compatible.
 
-The manifest starts at `/terminal` with standalone display and first-party PNG icons. Both entry HTML documents use `viewport-fit=cover`. iOS installation does not require offline price caching. The existing alert worker is not an offline trading cache. Guests have interactive sample charts only, with no executable prices. Live public data requires separate licensing and acceptance.
+The manifest starts at `/terminal` with standalone display and first-party PNG icons. Both entry HTML documents use `viewport-fit=cover`. iOS installation does not require offline price caching. The existing alert worker is not an offline trading cache. Guests use the approved public market catalog, genuine historical candles and a read-only live stream. The server disables public market access unless the provider's redistribution approval and symbol allowlist are configured. No generated prices are shown if unavailable.
 
 ## Automated and physical-device acceptance
 
@@ -17,3 +17,5 @@ After production deployment, on a physical iPhone:
 6. Disable and restore connectivity. Verify no executable stale quote or duplicate order; never use cached prices.
 7. Verify login, signup, recovery and authorized account connection can return to charts. Check no unrelated browser window opens for same-origin routes.
 Record device/iOS version, deployed SHA and each result. Google OAuth/confirmation email and installed-app storage boundaries require real-device checks. Do not mark physical acceptance passed from emulation.
+
+Public browser CI uses a test-only HTTP history/SSE fixture. It does not certify the actual PU Prime feed, production permission, installed iPhone storage, or a full authenticated UI handoff. Verify these against the isolated real MT5 candidate before enabling public access.

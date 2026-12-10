@@ -8,7 +8,7 @@ import InstrumentAvatar from '../trading-v2/InstrumentAvatar.jsx';
 import WatchlistSection from '../trading-v2/WatchlistSection.jsx';
 import DesktopChartSettingsPopover from '../trading-v2/desktop/DesktopChartSettingsPopover.jsx';
 import {createIndicator} from '../../utils/indicators.js';
-import {DEFAULT_DESKTOP_CHART_SETTINGS} from '../../utils/desktopChartSettings.js';
+import {DEFAULT_DESKTOP_CHART_SETTINGS,normalizeDesktopChartSettings} from '../../utils/desktopChartSettings.js';
 import {formatInstrumentPrice} from '../../utils/instrumentFormatting.js';
 import {useWatchlists} from '../../hooks/useWatchlists.js';
 import {GUEST_TIMEFRAMES,readPublicChartContext,savePublicChartContext} from '../../public/guestMarkets.js';
@@ -45,7 +45,7 @@ export default function GuestMarketWorkspace(){
  const [drawingTools,setDrawingTools]=useState(true);
  const [focusMode,setFocusMode]=useState(false);
  const [focus,setFocus]=useState(null);
- const [settings,setSettings]=useState(()=>readJSON(SETTINGS_KEY,DEFAULT_DESKTOP_CHART_SETTINGS));
+ const [settings,setSettings]=useState(()=>normalizeDesktopChartSettings(readJSON(SETTINGS_KEY,DEFAULT_DESKTOP_CHART_SETTINGS)));
  const [indicators,setIndicators]=useState(()=>{const stored=readJSON(INDICATOR_KEY,[]);return Array.isArray(stored)?stored.filter(x=>x?.instanceId&&x?.id).slice(0,12):[];});
  const [favorites,setFavorites]=useState(['ema','rsi']);
  const instruments=catalog.instruments||EMPTY;
@@ -76,7 +76,7 @@ export default function GuestMarketWorkspace(){
   <div className="acg-guest-workspace" data-acg-guest-workspace="true">
    <GuestHeader/>
    {!enabled?<main className="flex flex-1 items-center justify-center px-6 text-center">
-    {catalog.loading?<ACGStartupLoader canvas/>:<div className="max-w-[360px]"><h1 className="text-xl font-semibold">Explore Markets</h1>
+    {catalog.loading?<ACGStartupLoader/>:<div className="max-w-[360px]"><h1 className="text-xl font-semibold">Explore Markets</h1>
      <p className="mt-2 text-sm text-neutral-400">Public market access is currently unavailable. Sign in to your trading account.</p>
      <a className="mt-5 inline-block rounded-md bg-white px-6 py-3 text-sm font-semibold text-black" href="/login">Log in</a></div>}
    </main>:<>
@@ -106,7 +106,7 @@ export default function GuestMarketWorkspace(){
       fullscreen={focusMode} onFullscreen={()=>setFocusMode(x=>!x)}/></div>
     <main className="acg-guest-main">
       <section className="acg-guest-chart" aria-label="Interactive market chart">
-       <ChartArea symbol={active} drawingStorageSymbol={'GUEST_'+active} instrument={market}
+       <ChartArea symbol={active} drawingStorageSymbol={'PUBLIC_'+active} instrument={market}
         chartTimeframe={tf} chartMode={chartMode} onChartMode={setChartMode}
         tick={market?.live?quote:null} price={market?.bid} ask={market?.ask}
         publicAccess selectedTool={selectedTool} onSelectTool={setSelectedTool}

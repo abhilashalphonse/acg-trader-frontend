@@ -16,6 +16,9 @@ on:
       - 'tests/pwa-install.test.js'
       - 'src/main.jsx'
       - 'src/public/**'
+      - 'src/api/publicMarket.js'
+      - 'src/services/marketData.js'
+      - 'tests/ui/public-market-fixture.mjs'
       - 'src/components/PublicTerminalGate.jsx'
       - 'src/components/trading-v2/ChartInstrumentHeader.jsx'
       - 'src/landing/landing-routing.js'
@@ -41,7 +44,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test tests/public-guest-markets.test.js tests/pwa-install.test.js
-      - name: Guest browser acceptance with no provider subscriptions
+      - name: Public read-only market and browser acceptance (CI fixture)
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           node tests/ui/public-guest-workspace.mjs

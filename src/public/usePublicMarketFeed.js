@@ -63,7 +63,7 @@ export function usePublicMarketFeed(symbol,timeframe,watch,instruments){
      if(prior&&Number(data.openTimeMs)<Number(prior.openTimeMs)){
       return type==='market.candle.corrected'?{...old,historyRecoveryRevision:old.historyRecoveryRevision+1}:old;
      }
-     if(prior&&isOlderCandle(prior,data))return old;
+     if(prior&&isOlderCandle(data,prior))return old;
      return {...old,candlesByKey:{[key]:data}};
     });
    };

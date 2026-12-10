@@ -41,6 +41,7 @@ export default function ChartControls({
               key={tf}
               type="button"
               disabled={disabled}
+              aria-pressed={timeframe===tf}
               onClick={() => onTimeframe(tf)}
               className={`relative grid h-full min-w-0 flex-1 place-items-center text-[11px] font-bold transition ${timeframe === tf ? 'text-[#f2f2f2]' : 'text-[#a8b1c0] active:text-[#e9edf3]'}`}
             >
@@ -132,7 +133,8 @@ export default function ChartControls({
             key={tf}
             type="button"
             disabled={disabled}
-            onClick={() => onTimeframe(tf)}
+            aria-pressed={timeframe===tf}
+              onClick={() => onTimeframe(tf)}
             className={`${focusMode ? 'relative h-7 min-w-[25px] px-1 text-[9px]' : 'h-8 min-w-[27px] px-1 text-[10px]'} shrink-0 rounded font-bold transition ${
               timeframe === tf ? 'bg-[#101010] text-[#f4f8fc]' : 'text-[#788aa0] hover:text-[#dce7f3]'
             }`}

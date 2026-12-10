@@ -78,6 +78,7 @@ export function AuthProvider({ children }) {
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const sessionRef = useRef(null);
+  const authMutationEpochRef=useRef(0);
   const refreshPromiseRef = useRef(null);
   const refreshRetryRef = useRef(null);
   const retryTimerRef = useRef(null);
@@ -253,6 +254,7 @@ export function AuthProvider({ children }) {
   }, [commitSession, ensureFreshAccessToken, refreshSession]);
 
   const exchangeTicket = useCallback(async ticket => {
+    authMutationEpochRef.current++;
     setStatus('authenticating');
     setError(null);
     try {
@@ -267,6 +269,7 @@ export function AuthProvider({ children }) {
   }, [commitSession, hardClearSession]);
 
   const login = useCallback(async credentials => {
+    authMutationEpochRef.current++;
     setStatus('authenticating');
     setError(null);
     try {
@@ -282,6 +285,7 @@ export function AuthProvider({ children }) {
   }, [commitSession]);
 
   const loginPersonalDemo = useCallback(async identityToken => {
+    authMutationEpochRef.current++;
     setStatus('authenticating');
     setError(null);
     try {
@@ -303,6 +307,7 @@ export function AuthProvider({ children }) {
   }, [commitSession]);
 
   const logout = useCallback(async () => {
+    authMutationEpochRef.current++;
     const token = sessionRef.current?.accessToken || null;
     const wasSupabase = sessionRef.current?.principal?.authMethod === 'SUPABASE';
     // Do not present a successful logout while the HttpOnly refresh cookie
@@ -383,14 +388,17 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    const epoch=authMutationEpochRef.current;
+    const obsolete=()=>controller.signal.aborted||epoch!==authMutationEpochRef.current;
     const timer = window.setTimeout(() => {
       void (async () => {
+        if(obsolete())return;
         const ticket = federationTicketFromUrl();
         if (ticket) {
           clearFederationTicketFromUrl();
           try {
             const response = await authApi.exchangeFederationTicket(ticket, controller.signal);
-            if (controller.signal.aborted) return;
+            if (obsolete()) return;
             commitSession(sessionFromAuthResponse(response));
             // Legacy root federation launches end at the canonical terminal.
             if (window.location.pathname === '/') {
@@ -398,7 +406,7 @@ export function AuthProvider({ children }) {
               window.history.replaceState(window.history.state, '', '/terminal' + current.search + current.hash);
             }
           } catch (nextError) {
-            if (controller.signal.aborted) return;
+            if (obsolete()) return;
             hardClearSession(nextError);
           }
           return;
@@ -407,10 +415,10 @@ export function AuthProvider({ children }) {
         const legacy = readLegacyStoredSession();
         try {
           const response = await authApi.refresh(legacy?.accessToken || null, controller.signal);
-          if (controller.signal.aborted) return;
+          if (obsolete()) return;
           commitSession(sessionFromAuthResponse(response));
         } catch (nextError) {
-          if (controller.signal.aborted) return;
+          if (obsolete()) return;
           if (nextError?.status === 401) {
             hardClearSession(null);
           } else {
