@@ -117,3 +117,8 @@
  .acg-auth-alternatives{margin-top:18px;padding-top:8px}
  .acg-auth-security .acg-auth-workspace-line{margin-bottom:10px;font-size:13px}
 }
+
+@media(max-width:900px){
+ .acg-auth-header{padding-left:max(17px,env(safe-area-inset-left,0px));padding-right:max(17px,env(safe-area-inset-right,0px));padding-top:calc(16px + env(safe-area-inset-top,0px))}
+ .acg-auth-layout{padding-left:max(17px,env(safe-area-inset-left,0px));padding-right:max(17px,env(safe-area-inset-right,0px))}
+}

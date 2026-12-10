@@ -9,6 +9,9 @@ on:
       - 'src/components/SessionGate.jsx'
       - 'tests/ui/public-entry-auth.mjs'
       - 'public/manifest.webmanifest'
+      - 'public/icons/**'
+      - 'src/styles/acg-pure-black.css'
+      - 'src/pages/MobileTraderShell.jsx'
       - 'index.html'
       - 'tests/pwa-install.test.js'
       - 'src/main.jsx'
@@ -40,6 +43,10 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           node tests/ui/public-guest-workspace.mjs
           node tests/ui/public-entry-auth.mjs
+      - name: iPhone-sized WebKit browser acceptance (not installed iOS)
+        run: |
+          npx playwright install --with-deps webkit
+          ACG_TEST_WEBKIT=1 node tests/ui/public-entry-auth.mjs
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4

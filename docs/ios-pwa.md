@@ -1,3 +1,19 @@
 # ACG Trader iOS web app
 
-Open the ACG Trader site in Safari, tap Share → Add to Home Screen, and enable Open as Web App when available. The manifest launches `/terminal` in standalone mode. Existing login, personal signup, and authorized broker/prop connection routes remain protected. Guest charts are interactive synthetic sample data only; public real market data requires verified redistribution rights and a separately accepted read-only feed. No service worker or offline price caching is introduced. Test install, cold launch, sign-in, session restoration and foreground quote recovery on a physical iPhone before production acceptance.
+Canonical URLs: homepage `/`, sign-in `/login`, registration `/signup`, terminal `/terminal`, password recovery `/forgot-password`, ACG Funded `/login/funded` and authorized broker/prop `/login/broker`. Legacy account launch links and the existing Supabase OAuth callback remain compatible.
+
+The manifest starts at `/terminal` with standalone display and first-party PNG icons. Both entry HTML documents use `viewport-fit=cover`. iOS installation does not require offline price caching. The existing alert worker is not an offline trading cache. Guests have interactive sample charts only, with no executable prices. Live public data requires separate licensing and acceptance.
+
+## Automated and physical-device acceptance
+
+The existing guest browser workflow runs desktop/mobile Chrome and an iPhone-sized WebKit browser test for routes, auth UI and decoded icon sizes. Emulation is not a physical installed iPhone.
+
+After production deployment, on a physical iPhone:
+1. In Safari open the canonical homepage and explore markets. Check /terminal.
+2. Share > Add to Home Screen; choose Open as Web App when available. Verify the app icon and label.
+3. Launch from Home Screen; verify standalone terminal and notch/home indicator spacing. Rotate and open the keyboard.
+4. Sign in with an authorized test account. Verify clean route, sign-out and email/Google callback as applicable. Never use live-money orders for acceptance.
+5. Close and reopen the installed app; lock/unlock and background/foreground; verify session restoration and real quote recovery when the market is open.
+6. Disable and restore connectivity. Verify no executable stale quote or duplicate order; never use cached prices.
+7. Verify login, signup, recovery and authorized account connection can return to charts. Check no unrelated browser window opens for same-origin routes.
+Record device/iOS version, deployed SHA and each result. Google OAuth/confirmation email and installed-app storage boundaries require real-device checks. Do not mark physical acceptance passed from emulation.

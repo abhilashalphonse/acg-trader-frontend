@@ -44,14 +44,14 @@ test('V4 navbar, footer and responsive menu preserve authorized account login ro
   assert.ok(!html.includes('href="#markets"') && !html.includes('href="#trading"'), 'removed anchors stay absent');
   assert.match(html, /\.mobile-nav\{display:none/);
   assert.match(html, /@media\(max-width:800px\)/);
-  assert.match(html, /href="\/terminal\?acg_connect_prop=1"/);
-  assert.match(html, /href="\/terminal\?acg_login=1"/);
-  assert.match(html, /href="\/\?acg_auth=signup"/);
-  assert.match(html, /href="\/\?acg_auth=signin"/);
+  assert.match(html, /href="\/login\/broker"/);
+  assert.match(html, /href="\/login\/funded"/);
+  assert.match(html, /href="\/signup"/);
+  assert.match(html, /href="\/login"/);
   for (const anchor of ['platform', 'features', 'market-intro', 'market-movers', 'access']) {
     assert.ok(html.includes('id="' + anchor + '"'), anchor);
   }
-  assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]), ['<script src="/acg-landing-motion.js?v=20261121-mobile-recovery1" defer>']);
+  assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]), ['<script src="/acg-landing-motion.js?v=20261210-clean-routes" defer>']);
   assert.doesNotMatch(html, /<script>(.|\n)*?<\/script>/i);
 });
 

@@ -96,3 +96,11 @@ header.site-header .mobile-quick-login{display:none}
  header.site-header .mobile-nav summary{padding-inline:10px}
 }
 @media(max-width:760px){.acg-mobile-install{margin-left:0;margin-right:0}}
+
+/* Preserve full-bleed film, keep the actionable header and hero text clear of
+   the iOS notch in portrait and landscape standalone mode. */
+@media(max-width:900px){
+ header.site-header{padding-top:env(safe-area-inset-top,0px)}
+ header.site-header .header-inner{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ .acg-cinema-content{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+}

@@ -49,3 +49,11 @@
 }
 @media(max-width:380px){.acg-guest-state{display:none}.acg-guest-brand{margin-right:auto}.acg-guest-chart-note{font-size:7px}}
 @media(prefers-reduced-motion:reduce){.acg-guest-workspace *{animation-duration:0.01ms!important;transition-duration:0.01ms!important}}
+
+/* Home-screen apps can extend under the notch and gesture indicator. Keep
+   the guest controls inside the usable screen without changing chart gestures. */
+@media(max-width:860px){
+ .acg-guest-workspace{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ .acg-guest-header-actions a{min-height:44px;display:inline-flex;align-items:center}
+ .acg-guest-header-actions .acg-guest-primary{min-height:36px}
+}
