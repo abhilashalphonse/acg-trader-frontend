@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 
 const src = path => new URL('../' + path, import.meta.url);
 const read = file => readFileSync(src(file), 'utf8');
@@ -43,6 +44,38 @@ test('the hero uses one public logo-free clip and deletes obsolete Railway media
   assert.ok(svg.includes('<svg'));
   assert.ok(mobileSvg.includes('<svg'));
   assert.ok(css.includes("url('/media/acg-prism-static-mobile.svg')"));
+});
+
+test('a hero that recovers from blocked autoplay stays hidden until playback starts', async () => {
+  const hidden = new Set();
+  const hero = Object.assign(new EventTarget(), {
+    paused: true,
+    classList: { add: name => hidden.add(name), remove: name => hidden.delete(name) },
+    setAttribute() {},
+    async play() { throw Object.assign(new Error('Autoplay blocked'), { name: 'NotAllowedError' }); },
+    pause() { this.paused = true; },
+  });
+  const document = Object.assign(new EventTarget(), {
+    hidden: false,
+    querySelectorAll: () => [],
+    getElementById: () => hero,
+  });
+  const window = Object.assign(new EventTarget(), {
+    location: { pathname: '/' },
+    matchMedia: () => ({ matches: false }),
+  });
+  runInNewContext(read('public/acg-landing-motion.js'), { document, window, navigator: {} });
+  await Promise.resolve();
+  assert.equal(hidden.has('is-unavailable'), true);
+
+  hero.play = async function () { this.paused = false; };
+  document.dispatchEvent(new Event('touchstart'));
+  await Promise.resolve();
+  assert.equal(hero.paused, false);
+  assert.equal(hidden.has('is-unavailable'), true);
+
+  hero.dispatchEvent(new Event('playing'));
+  assert.equal(hidden.has('is-unavailable'), false);
 });
 
 test('the supporting films stay licensed-account aware and have no extra playback controls', () => {

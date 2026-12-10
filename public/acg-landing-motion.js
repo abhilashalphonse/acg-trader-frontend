@@ -187,6 +187,10 @@
       heroVideo.autoplay = false;
       heroVideo.removeAttribute('autoplay');
     }
+    heroVideo.addEventListener('playing', () => {
+      blocked = false;
+      heroVideo.classList.remove('is-unavailable');
+    });
     heroVideo.addEventListener('ended', () => {
       completed = true;
       heroVideo.pause();
