@@ -15,7 +15,7 @@ test('six landing films use silent inline autoplay without playback controls', (
     assert.doesNotMatch(tag, /\bcontrols\b/);
   }
   assert.ok(!html.includes('href="/acg-mobile-video-playback.css"'));
-  assert.ok(html.includes('<script src="/acg-landing-motion.js?v=20261210-clean-routes" defer>'));
+  assert.ok(html.includes('<script src="/acg-landing-motion.js?v=20261210-hero-playback" defer>'));
 });
 
 test('autoplay can gracefully fall back to still imagery without adding a Play button', () => {
