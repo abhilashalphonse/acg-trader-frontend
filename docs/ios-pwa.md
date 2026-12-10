@@ -19,3 +19,5 @@ After production deployment, on a physical iPhone:
 Record device/iOS version, deployed SHA and each result. Google OAuth/confirmation email and installed-app storage boundaries require real-device checks. Do not mark physical acceptance passed from emulation.
 
 Public browser CI uses a test-only HTTP history/SSE fixture. It does not certify the actual PU Prime feed, production permission, installed iPhone storage, or a full authenticated UI handoff. Verify these against the isolated real MT5 candidate before enabling public access.
+
+The private MT5 paired runner now exercises actual public BTCUSD chart history and a changing price, verifies closed OHLC against the authoritative market route, then signs in through the broker form in the same browser and checks preserved symbol, timeframe and chart type. The original financial checks remain required. Screenshots remain on the private acceptance host. Do not treat emulated WebKit as physical iPhone certification.
