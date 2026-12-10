@@ -37,7 +37,7 @@ report="$RUNNER_TEMP/pr72-e2e-result.json"
 work=$(mktemp -d "$RUNNER_TEMP/acg-mt5-pair.XXXXXX")
 rm -f "$report"
 cleanup(){
-  docker rm -f "$job" "$mongo" >/dev/null 2>&1 || true
+  docker rm -f -v "$job" "$mongo" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -83,6 +83,8 @@ docker run --name "$job" --network "$network" --shm-size=1g \
   -v "$GITHUB_WORKSPACE:/work" -w /work "$image" bash -ec '
     umask 077
     mkdir -p "$RUNNER_TEMP"
+    stage(){ printf "%s\n" "$1" > "$RUNNER_TEMP/stage"; }
+    stage startup
     # Use the pinned Playwright image Chromium, not an external browser install.
     export PR72_USE_BUNDLED_CHROMIUM=1
     (cd backend && exec node scripts/pr72-ci-e2e-harness.js) >"$RUNNER_TEMP/backend.log" 2>&1 &
@@ -98,10 +100,14 @@ docker run --name "$job" --network "$network" --shm-size=1g \
     test -s "$PR72_E2E_PRIVATE_DATA"
     curl -fsS http://127.0.0.1:4000/health/live >/dev/null
     curl -fsS http://127.0.0.1:5174/ >/dev/null
+    stage browser
     node frontend/tests/ui/pr72-release-browser.mjs >"$RUNNER_TEMP/browser.log" 2>&1
+    stage financial-inventory
     node backend/scripts/pr72-release-readonly-inventory.js --expect-approved >"$RUNNER_TEMP/inventory.log" 2>&1
+    stage shutdown
     kill -TERM "$backend" "$frontend"
     wait "$backend"
+    stage recovery
     node backend/scripts/policy-recovery-rehearsal.js >"$RUNNER_TEMP/rehearsal.log" 2>&1
   ' >"$work/container.log" 2>&1
 status=$?
@@ -118,7 +124,11 @@ json.dump(safe,open(sys.argv[2],'w'))
 PY
 fi
 if [ "$status" -ne 0 ]; then
-  echo '::error::Private MT5 paired acceptance failed. Inspect isolated runner evidence locally; no production access or credentials were used.'
+  stage=unknown
+  if docker cp "$job:/tmp/acg-private/stage" "$work/stage" >/dev/null 2>&1; then
+    case "$(cat "$work/stage")" in startup|browser|financial-inventory|shutdown|recovery) stage="$(cat "$work/stage")";; esac
+  fi
+  echo "::error::Private MT5 paired acceptance failed at $stage; raw private logs are not published."
   exit "$status"
 fi
 test -s "$report"

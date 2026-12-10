@@ -18,4 +18,5 @@ jobs:
     uses: ./.github/workflows/pr72-dual-commit-e2e-impl.yml
     with:
       peer_pr: ${{ inputs.peer_pr || '' }}
-    secrets: inherit
+    secrets:
+      ACG_E2E_REPO_READ_TOKEN: ${{ secrets.ACG_E2E_REPO_READ_TOKEN }}
