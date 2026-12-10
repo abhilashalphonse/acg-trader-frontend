@@ -10,10 +10,10 @@ on:
         type: string
         default: ''
       provider:
-        description: 'Acceptance provider (mt5 or twelve-data)'
+        description: 'Acceptance provider (private MT5, hosted MT5 or Twelve Data)'
         type: choice
-        options: [mt5, twelve-data]
-        default: mt5
+        options: [mt5-private, mt5, twelve-data]
+        default: mt5-private
 
 permissions:
   contents: read
