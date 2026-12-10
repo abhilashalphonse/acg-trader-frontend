@@ -54,13 +54,46 @@ const INDEX_REGIONS = Object.freeze({
   SG30: 'SG',
 });
 
-const METAL_LABELS = Object.freeze({
-  XAUUSD: 'Au',
-  XAGUSD: 'Ag',
-  XPTUSD: 'Pt',
-  XPDUSD: 'Pd',
-  COPPER: 'Cu',
-  ALUMINUM: 'Al',
+const METAL_ARTWORK = Object.freeze({
+  XAUUSD: { shape: 'bullion', background: '#392709', light: '#ffe592', mid: '#edb846', dark: '#ac6c18' },
+  XAGUSD: { shape: 'bullion', background: '#273545', light: '#edf5ff', mid: '#bac9db', dark: '#72869d' },
+  XPTUSD: { shape: 'wafer', background: '#263d40', light: '#e8f7f5', mid: '#a4cac6', dark: '#608f91' },
+  XPDUSD: { shape: 'nugget', background: '#373146', light: '#ebdfef', mid: '#baaac5', dark: '#827390' },
+  COPPER: { shape: 'coil', background: '#482a1d', light: '#ffc096', mid: '#dc875a', dark: '#a95537' },
+  ALUMINUM: { shape: 'extrusions', background: '#263b52', light: '#deeffc', mid: '#a2bad1', dark: '#627f9e' },
+});
+
+const METAL_SHAPES = Object.freeze({
+  bullion: [
+    ['M5 22l2-5h18l2 5-2 2H7Z', 'dark'],
+    ['M7 17h18l2 5H5Z', 'mid'],
+    ['M8 16l2.4-6h11.2l2.4 6-1.6 2H9.6Z', 'dark'],
+    ['M10.4 10h11.2l2.4 6H8Z', 'light'],
+    ['M8 16h16l-1.6 2H9.6Z', 'mid'],
+  ],
+  wafer: [
+    ['M5 18l3.5-7.5h15L27 18l-3.5 4h-15Z', 'mid'],
+    ['M8.5 10.5h15L27 18H5Z', 'light'],
+    ['M5 18h22l-3.5 4h-15Z', 'dark'],
+    ['M10 12.5h12l1.5 3.5h-15Z', 'mid'],
+  ],
+  nugget: [
+    ['M5 19l3-7 7-4 8 2 4 6-3 7-9 2-7-2Z', 'mid'],
+    ['M8 12l7-4 8 2-3 6-9 1Z', 'light'],
+    ['M11 17l9-1 7 0-3 7-9 2Z', 'dark'],
+  ],
+  coil: [
+    ['M6 15c0-4 4.5-7 10-7s10 3 10 7v4c0 3.9-4.5 7-10 7S6 22.9 6 19Z', 'dark'],
+    ['M6 16c0 3.9 4.5 7 10 7s10-3.1 10-7v2c0 3.9-4.5 7-10 7S6 21.9 6 18Z', 'mid'],
+    ['M6 15c0-3.9 4.5-7 10-7s10 3.1 10 7-4.5 7-10 7S6 18.9 6 15Zm4 0c0 1.8 2.7 3.5 6 3.5s6-1.7 6-3.5-2.7-3.5-6-3.5-6 1.7-6 3.5Z', 'light'],
+  ],
+  extrusions: [
+    ['M5 19l13-10h8v6L13 25H5Z', 'dark'],
+    ['M5 19l13-10h8L13 19Z', 'light'],
+    ['M13 19 26 9v6L13 25Z', 'mid'],
+    ['M5 19h8v6H5Zm2 2h4v2H7Z', 'light'],
+    ['M10 15l9-7h4l-9 7Z', 'mid'],
+  ],
 });
 
 const CRYPTO_GLYPHS = Object.freeze({
@@ -237,23 +270,20 @@ function CryptoVisual({ token, size }) {
   );
 }
 
+function isMetalInstrument(symbol, assetClass) {
+  return assetClass === 'METAL' || Object.hasOwn(METAL_ARTWORK, symbol);
+}
+
 function MetalVisual({ symbol, size }) {
-  const label = METAL_LABELS[symbol] || String(symbol || '').slice(0, 2);
-  const accent = symbol === 'XAUUSD' ? '#d4a72f'
-    : symbol === 'COPPER' ? '#c87343'
-      : symbol === 'ALUMINUM' ? '#a8b4bd'
-        : symbol === 'XAGUSD' ? '#c5ced6'
-          : '#aebbc6';
+  const artwork = Object.hasOwn(METAL_ARTWORK, symbol) ? METAL_ARTWORK[symbol] : METAL_ARTWORK.XAGUSD;
   return (
-    <CircleShell size={size} className="bg-gradient-to-br from-[#25333d] via-[#141e25] to-[#080d11]">
-      <span className="relative grid size-full place-items-center">
-        <svg viewBox="0 0 32 32" className="absolute inset-0 size-full" aria-hidden="true">
-          <path d="M7 20.5 11.5 11h9L25 20.5 20.5 25h-9Z" fill={accent} />
-          <path d="M11.5 11 14 7.5h8L24.5 11" fill="none" stroke="#dbe5eb" strokeWidth="1.2" opacity=".7" />
-          <path d="M10 20.5h12" stroke="#0a1116" strokeWidth="1.2" opacity=".55" />
-        </svg>
-        <b className="relative z-10 mt-[2px] text-[#f4f7f9] drop-shadow" style={{ fontSize: Math.max(7, Math.round(size * 0.28)) }}>{label}</b>
-      </span>
+    <CircleShell size={size}>
+      <svg viewBox="0 0 32 32" className="size-full" aria-hidden="true">
+        <circle cx="16" cy="16" r="16" fill={artwork.background} />
+        {METAL_SHAPES[artwork.shape].map(([path, tone]) => (
+          <path key={path} d={path} fill={artwork[tone]} fillRule="evenodd" />
+        ))}
+      </svg>
     </CircleShell>
   );
 }
@@ -354,13 +384,13 @@ function fallbackVisual(instrument, size, token = null) {
   const symbol = String(instrument?.symbol || '').toUpperCase();
   const assetClass = String(instrument?.assetClass || '').toUpperCase();
 
+  if (isMetalInstrument(symbol, assetClass)) return <MetalVisual symbol={symbol} size={size} />;
   if (assetClass === 'FOREX') return <FlagVisual currency={token || instrument?.baseCurrency} size={size} />;
   if (assetClass === 'CRYPTO') {
     const normalized = String(token || instrument?.baseCurrency || '').toUpperCase();
     if (CURRENCY_REGIONS[normalized]) return <FlagVisual currency={normalized} size={size} />;
     return <CryptoVisual token={normalized} size={size} />;
   }
-  if (assetClass === 'METAL' || ['COPPER', 'ALUMINUM'].includes(symbol)) return <MetalVisual symbol={symbol} size={size} />;
   if (assetClass === 'ENERGY') return <EnergyVisual symbol={symbol} size={size} />;
   if (assetClass === 'INDEX') return <IndexVisual symbol={symbol} size={size} />;
   if (assetClass === 'EQUITY') return <EquityVisual symbol={symbol} size={size} />;
@@ -385,11 +415,11 @@ function LocalSampleAvatar({instrument,size=30,className=''}) {
   const [base,quote]=pairTokens(instrument);
   const outer=Math.max(20,Math.min(40,Number(size)||30));
   const coin=Math.max(14,Math.min(29,Math.round(outer*.7)));
-  const visual=assetClass==='FOREX'
+  const visual=isMetalInstrument(symbol, assetClass) ? <MetalVisual symbol={symbol} size={outer}/>
+    : assetClass==='FOREX'
     ? <><span className="absolute bottom-0 left-0 z-0"><FlagVisual key={quote} currency={quote} size={coin} localOnly/></span>
         <span className="absolute right-0 top-0 z-10"><FlagVisual key={base} currency={base} size={coin} localOnly/></span></>
     : assetClass==='CRYPTO' ? <CryptoVisual token={base} size={outer}/>
-    : assetClass==='METAL' ? <MetalVisual symbol={symbol} size={outer}/>
     : assetClass==='ENERGY' ? <EnergyVisual symbol={symbol} size={outer}/>
     : assetClass==='INDEX' ? <IndexVisual symbol={symbol} size={outer} localOnly/>
     : assetClass==='EQUITY' ? <EquityVisual symbol={symbol} size={outer}/>
@@ -403,6 +433,7 @@ export default function InstrumentAvatar({sampleOnly=false,...props}) {
 function RemoteInstrumentAvatar({ instrument, size = 30, className = '', singleAsset = false }) {
   const symbol = String(instrument?.symbol || '').toUpperCase();
   const assetClass = String(instrument?.assetClass || '').toUpperCase();
+  const metal = isMetalInstrument(symbol, assetClass);
   const rootRef = useRef(null);
   const [identity, setIdentity] = useState(() => embeddedIdentity(instrument) || identityCache.get(symbol) || null);
   const [failedUrls, setFailedUrls] = useState(() => new Set());
@@ -427,7 +458,7 @@ function RemoteInstrumentAvatar({ instrument, size = 30, className = '', singleA
   }, [embeddedKey, symbol]);
 
   useEffect(() => {
-    if (!symbol || identity || indiaEquityLogoUrl(instrument) || hasBuiltInCommodityArtwork(instrument) || !REMOTE_IDENTITY_CLASSES.has(assetClass)) return undefined;
+    if (!symbol || metal || identity || indiaEquityLogoUrl(instrument) || hasBuiltInCommodityArtwork(instrument) || !REMOTE_IDENTITY_CLASSES.has(assetClass)) return undefined;
     const node = rootRef.current;
     let disposed = false;
 
@@ -454,7 +485,7 @@ function RemoteInstrumentAvatar({ instrument, size = 30, className = '', singleA
       disposed = true;
       observer.disconnect();
     };
-  }, [assetClass, identity, instrument, symbol]);
+  }, [assetClass, identity, instrument, metal, symbol]);
 
   const onBroken = src => {
     if (!src) return;
@@ -466,14 +497,14 @@ function RemoteInstrumentAvatar({ instrument, size = 30, className = '', singleA
     });
   };
 
-  const pair = assetClass === 'FOREX' || assetClass === 'CRYPTO';
+  const pair = !metal && (assetClass === 'FOREX' || assetClass === 'CRYPTO');
   const [baseToken, quoteToken] = useMemo(() => pairTokens(instrument), [instrument]);
   const outer = Math.max(20, Math.min(40, Number(size) || 30));
   const coin = Math.max(14, Math.min(29, Math.round(outer * 0.7)));
 
   // V4 Positions uses a single primary crypto asset mark; other pair avatars
   // (including Forex flags and the legacy customer UI) remain unchanged.
-  if (singleAsset && assetClass === 'CRYPTO') {
+  if (singleAsset && pair && assetClass === 'CRYPTO') {
     return <span ref={rootRef} data-v4-single-asset="true" className={`inline-grid shrink-0 place-items-center ${className}`}
       style={{width:outer,height:outer}} aria-hidden="true" title={instrument?.name||symbol}>
       <RemoteOrFallback src={identity?.baseLogoUrl||identity?.logoUrl} failedUrls={failedUrls}
@@ -516,7 +547,7 @@ function RemoteInstrumentAvatar({ instrument, size = 30, className = '', singleA
   const indiaLogoUrl = indiaEquityLogoUrl(instrument);
   const providerLogoUrl = identity?.logoUrl && !failedUrls.has(identity.logoUrl) ? identity.logoUrl : null;
   const localLogoUrl = indiaLogoUrl && !failedUrls.has(indiaLogoUrl) ? indiaLogoUrl : null;
-  const logoUrl = providerLogoUrl || localLogoUrl;
+  const logoUrl = metal ? null : (providerLogoUrl || localLogoUrl);
   return (
     <span
       ref={rootRef}
