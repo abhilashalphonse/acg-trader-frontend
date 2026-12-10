@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shouldOpenLandingPreview, shouldOpenStandaloneAuth, shouldOpenPublicHome, canonicalLegacyEntry, authModeForPath, resolveEntrySurface, isBrokerLogin, isNativeAccountLogin } from '../src/landing/landing-routing.js';
+import { shouldOpenLandingPreview, shouldOpenStandaloneAuth, shouldOpenPublicHome, canonicalLegacyEntry, authModeForPath, resolveEntrySurface, isBrokerLogin, isNativeAccountLogin, canNavigateWithinEntry } from '../src/landing/landing-routing.js';
 
 test('approved landing preview is opt-in and never intercepts federation or terminal audits', () => {
   assert.equal(shouldOpenLandingPreview(''), false);
@@ -307,7 +307,7 @@ test('public marketing keeps tenant-native and federation entry with no Supabase
   assert.equal(resolveEntrySurface('/login',''),'personal-auth');
   assert.equal(resolveEntrySurface('/terminal',''),'terminal');
   assert.match(auth, /exchangeFederationTicket/);
-  assert.match(auth, /ACTIVE_TERMINAL_MARKER/);
+  assert.match(auth, /setReturningSessionHint/);
   assert.match(signup, /window\.location\.assign\('\/terminal'\)/);
   assert.doesNotMatch(signup, /selectOrganization|orgs\.map|tenantId/);
 });
@@ -356,4 +356,11 @@ test('central entry policy keeps callback, federation and native account gates d
  assert.equal(isNativeAccountLogin('/login/funded'),true);
  assert.equal(isNativeAccountLogin('/login/broker'),true);
  assert.equal(isNativeAccountLogin('/terminal'),false);
+});
+
+test('only clean same-origin terminal and account routes use in-document transitions',()=>{
+ const url=p=>new URL(p,'https://acgtrader.com');
+ assert.equal(canNavigateWithinEntry(url('/forgot-password'),url('/terminal')),true);
+ assert.equal(canNavigateWithinEntry(url('/terminal'),url('/login/broker')),true);
+ for(const p of ['/','/auth/callback','/terminal?ticket=x','/terminal?acg_v4_audit=1','https://other.example/login'])assert.equal(canNavigateWithinEntry(url('/login'),url(p)),false);
 });

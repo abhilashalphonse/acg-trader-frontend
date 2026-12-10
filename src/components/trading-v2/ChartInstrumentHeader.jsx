@@ -98,9 +98,7 @@ export default function ChartInstrumentHeader({
     <div data-testid="chart-symbol-row" data-acg-chart-instrument-header
       className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 leading-[18px]">
       <span className="inline-flex shrink-0 items-center" aria-hidden="true">
-        {sampleOnly ? <span data-acg-local-sample-icon className="inline-grid size-5 place-items-center rounded-full bg-[#24262b] text-[9px] font-semibold text-[#d9dce1]">
-          {symbol==='EURUSD'?'€':symbol==='XAUUSD'?'Au':symbol==='BTCUSD'?'₿':'·'}
-        </span> : <InstrumentAvatar instrument={instrument || { symbol }} size={18} singleAsset/>}
+        <InstrumentAvatar instrument={instrument || { symbol }} size={18} singleAsset sampleOnly={sampleOnly}/>
       </span>
       <span data-testid="chart-symbol" title={name}
         className={`min-w-0 max-w-[min(50vw,290px)] truncate text-[12px] font-semibold tracking-[-0.015em] ${text}`}>

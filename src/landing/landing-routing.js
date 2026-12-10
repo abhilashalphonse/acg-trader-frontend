@@ -74,3 +74,20 @@ export function resolveEntrySurface(pathname='/',search='') {
   if(shouldOpenPublicHome(pathname,search))return 'landing';
   return 'terminal';
 }
+
+ // Presentation hint only: never a credential or proof of authorization.
+ // Local storage covers a PWA relaunch; session storage supports existing tabs.
+export function hasReturningSessionHint() {
+  try { if(window.sessionStorage.getItem(ACTIVE_TERMINAL_MARKER)==='1')return true; } catch {/* optional */}
+  try { return window.localStorage.getItem(ACTIVE_TERMINAL_MARKER)==='1'; } catch {return false;}
+}
+export function setReturningSessionHint(present) {
+  for(const name of ['sessionStorage','localStorage']){
+    try { if(present)window[name].setItem(ACTIVE_TERMINAL_MARKER,'1');else window[name].removeItem(ACTIVE_TERMINAL_MARKER); } catch {/* optional */}
+  }
+}
+const INTERNAL_ENTRY_PATHS=new Set(['/terminal','/login','/signup','/forgot-password','/login/funded','/login/broker']);
+export function canNavigateWithinEntry(from,to) {
+  return from.origin===to.origin && INTERNAL_ENTRY_PATHS.has(from.pathname) && INTERNAL_ENTRY_PATHS.has(to.pathname)
+    && !from.search && !from.hash && !to.search && !to.hash;
+}

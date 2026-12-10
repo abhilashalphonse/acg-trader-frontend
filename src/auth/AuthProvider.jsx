@@ -3,7 +3,7 @@ import { authApi } from '../api/auth.js';
 import { ApiError } from '../api/client.js';
 import { SESSION_STORAGE_KEY } from '../api/config.js';
 import { SupabaseBrowserAuth } from './supabase-browser.js';
-import { ACTIVE_TERMINAL_MARKER } from '../landing/landing-routing.js';
+import { setReturningSessionHint } from '../landing/landing-routing.js';
 import { canRenderTraderWorkspace } from './sessionAuthorization.js';
 
 export const AuthContext = createContext(null);
@@ -90,7 +90,7 @@ export function AuthProvider({ children }) {
     setError(null);
     if (next) {
       clearLegacyStoredSession();
-      try { window.sessionStorage.setItem(ACTIVE_TERMINAL_MARKER, '1'); } catch { /* private mode */ }
+      setReturningSessionHint(true);
     }
   }, []);
 
@@ -100,7 +100,7 @@ export function AuthProvider({ children }) {
     setStatus('anonymous');
     setError(reason ? (reason instanceof Error ? reason : new Error(String(reason))) : null);
     clearLegacyStoredSession();
-    try { window.sessionStorage.removeItem(ACTIVE_TERMINAL_MARKER); } catch { /* private mode */ }
+    setReturningSessionHint(false);
   }, []);
 
   const markReauthRequired = useCallback(reason => {
@@ -412,9 +412,7 @@ export function AuthProvider({ children }) {
         } catch (nextError) {
           if (controller.signal.aborted) return;
           if (nextError?.status === 401) {
-            clearLegacyStoredSession();
-            setStatus('anonymous');
-            setError(null);
+            hardClearSession(null);
           } else {
             // Never present the protected terminal as authenticated when the
             // backend cannot verify the session, including legacy access tokens.

@@ -52,6 +52,7 @@ try{
   let stage='initial';
   const mark=label=>{stage=label;console.log('PUBLIC_ENTRY_STAGE',ios?'webkit':'chrome',width,label);};
   page.on('pageerror',error=>errors.push(error.message.slice(0,200)));
+  page.on('crash',()=>errors.push('Browser page crashed'));
   page.on('requestfailed',request=>{const url=new URL(request.url());if(url.origin===origin||url.port==='65534')failed.push(url.pathname+' '+request.failure()?.errorText);});
   page.on('websocket',socket=>sockets.push(new URL(socket.url()).pathname));
   page.on('request',req=>{const url=new URL(req.url());if(checkingGuest&&url.origin!==origin&&url.port!=='65534'&&/^https?:$/.test(url.protocol)){
@@ -144,8 +145,10 @@ try{
    await page.getByRole('heading',{name:'Reset your password'}).waitFor();
    assert.equal(new URL(page.url()).pathname,'/forgot-password');
    mark('recovery to guest');
+   await page.evaluate(()=>{window.__acgEntryDocument='same-document';});
    await follow(page.getByRole('link',{name:'Continue as guest'}),'/terminal');
    await guestReady();
+   assert.equal(await page.evaluate(()=>window.__acgEntryDocument),'same-document','Auth to terminal must reuse the document');
    await page.screenshot({path:shotPrefix+'guest-'+width+'.png'});
    mark('guest to authorized broker login');
    await follow(page.locator('[data-acg-gated="account"]'),'/login/broker');
@@ -155,11 +158,30 @@ try{
    mark('broker login to guest');
    await follow(page.getByRole('link',{name:'Back to charts'}),'/terminal');
    await guestReady();
+   mark('returning user session restoration without guest flash');
+   await page.evaluate(()=>{localStorage.setItem('acg-trader-terminal-session-present-v1','1');});
+   holdRefresh=true;
+   const beforeReturning=refreshes;
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.getByRole('status',{name:'Loading ACG Trader'}).waitFor({state:'visible'});
+   for(let i=0;i<80&&refreshes===beforeReturning;i++)await delay(25);
+   assert.ok(refreshes>beforeReturning&&held.size>0);
+   assert.equal(await guest.count(),0,'Returning users must not see sample charts during verification');
+   releaseHeld();
+   await guestReady();
+   assert.equal(await page.evaluate(()=>localStorage.getItem('acg-trader-terminal-session-present-v1')),null,'Rejected session clears hint');
    mark('guest bootstrap with unavailable API');
    unavailable=true;
    await page.reload({waitUntil:'domcontentloaded'});
    await guestReady();
+   // An offline returning user sees a recovery screen, not sample prices.
+   await page.evaluate(()=>localStorage.setItem('acg-trader-terminal-session-present-v1','1'));
+   await page.reload({waitUntil:'domcontentloaded'});
+   await page.getByRole('heading',{name:'Reconnect to your workspace'}).waitFor();
+   assert.equal(await guest.count(),0);
    unavailable=false;
+   await page.getByRole('button',{name:'Reconnect',exact:true}).click({noWaitAfter:true});
+   await guestReady();
    assert.deepEqual(errors,[],'No uncaught browser errors');
    assert.deepEqual(sockets,[],'Guest must never subscribe to trading WebSockets');
    assert.deepEqual(forbidden,[],'Only the session refresh endpoint may be requested by guests');
