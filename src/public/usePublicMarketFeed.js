@@ -33,10 +33,11 @@ export function usePublicMarketFeed(symbol,timeframe,watch,instruments){
   if(!symbol||!timeframe)return;
   const tf=toBackendTimeframe(timeframe);
   let stream,retry,disposed=false,attempt=0;
-  const disconnect=()=>{clearTimeout(retry);stream?.close();stream=null;};
+  let pageHidden=false;
+  const disconnect=()=>{clearTimeout(retry);if(stream){const previous=stream;stream=null;previous.onmessage=null;previous.onerror=null;previous.close();}};
   const connect=()=>{
    disconnect();
-   if(disposed||document.visibilityState==='hidden')return;
+   if(disposed||pageHidden||document.visibilityState==='hidden')return;
    setStatus('connecting');
    const current=new EventSource(publicMarketApi.streamUrl(symbol,tf,watchKey.split(',').filter(Boolean)),{withCredentials:false});
    stream=current;
@@ -70,19 +71,21 @@ export function usePublicMarketFeed(symbol,timeframe,watch,instruments){
    current.onerror=()=>{
     if(disposed||stream!==current)return;
     disconnect();setStatus('disconnected');
-    if(document.visibilityState!=='hidden')retry=setTimeout(connect,Math.min(30000,1000*2**Math.min(attempt++,5)));
+    if(!pageHidden&&document.visibilityState!=='hidden')retry=setTimeout(connect,Math.min(30000,1000*2**Math.min(attempt++,5)));
    };
   };
-  const visibility=()=>{if(document.visibilityState==='hidden'){disconnect();setStatus('disconnected');}else connect();};
+  const visibility=()=>{if(document.visibilityState==='hidden'){disconnect();setStatus('disconnected');}else if(!stream&&!pageHidden)connect();};
+  const pagehide=()=>{pageHidden=true;disconnect();setStatus('disconnected');};
+  const pageshow=()=>{if(!pageHidden)return;pageHidden=false;if(document.visibilityState!=='hidden')connect();};
   const clock=setInterval(()=>setNow(Date.now()),1000);
-  connect();document.addEventListener('visibilitychange',visibility);
-  return()=>{disposed=true;disconnect();clearInterval(clock);document.removeEventListener('visibilitychange',visibility);};
+  connect();document.addEventListener('visibilitychange',visibility);window.addEventListener('pagehide',pagehide);window.addEventListener('pageshow',pageshow);
+  return()=>{disposed=true;disconnect();clearInterval(clock);document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',pagehide);window.removeEventListener('pageshow',pageshow);};
  },[symbol,timeframe,watchKey]);
  const markets=useMemo(()=>instruments.map(instrument=>{
   const q=market.quotesBySymbol[instrument.symbol];
   const live=status==='ready'&&fresh(q,now)&&q.sessionOpen!==false&&now-Number(q.providerTimestampMs)<=Number(instrument.maxQuoteAgeMs||5000);
   return {...instrument,...(q||{}),sessionOpen:q?.sessionOpen??instrument.sessionOpen,live,
-   displayBid:q?.bid??null,displayAsk:q?.ask??null,bid:live?q.bid:null,ask:live?q.ask:null};
+   displayBid:q?.bid??null,displayAsk:q?.ask??null,displayLast:q?.last??q?.price??null,bid:live?q.bid:null,ask:live?q.ask:null};
  }),[instruments,market.quotesBySymbol,now,status]);
  return {market,markets,connection:{status},subscribeMarket:()=>()=>{}};
 }

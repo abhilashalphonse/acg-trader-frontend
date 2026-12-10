@@ -78,6 +78,7 @@ try{
    await guest.locator('[data-acg-public-quote]').waitFor({state:'visible'});
    await page.waitForFunction(()=>document.querySelector('[data-acg-public-market-status]')?.textContent==='Live');
    await fit();
+   if(width<500){const chartBox=await guest.locator('.acg-guest-chart').boundingBox();assert.ok(chartBox&&chartBox.height>=250,'Mobile chart fills usable viewport');}
   };
   const follow=async(link,path)=>{
    // Wait explicitly for the destination document and then its actual React UI,

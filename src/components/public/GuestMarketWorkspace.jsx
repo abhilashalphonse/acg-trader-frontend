@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState} from 'react';
+import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowUpRight,ChevronDown,LockKeyhole,PanelRightOpen,Settings2,Star,X} from 'lucide-react';
 import {TradingContext} from '../../store/TradingProvider.jsx';
 import ChartArea from '../trading-v2/ChartArea.jsx';
@@ -6,6 +6,7 @@ import ChartControls,{mapTimeframe} from '../trading-v2/ChartControls.jsx';
 import IndicatorManager from '../trading-v2/IndicatorManager.jsx';
 import InstrumentAvatar from '../trading-v2/InstrumentAvatar.jsx';
 import WatchlistSection from '../trading-v2/WatchlistSection.jsx';
+import DesktopWatchlist from '../trading-v2/desktop/DesktopWatchlist.jsx';
 import DesktopChartSettingsPopover from '../trading-v2/desktop/DesktopChartSettingsPopover.jsx';
 import {createIndicator} from '../../utils/indicators.js';
 import {DEFAULT_DESKTOP_CHART_SETTINGS,normalizeDesktopChartSettings} from '../../utils/desktopChartSettings.js';
@@ -39,6 +40,17 @@ export default function GuestMarketWorkspace(){
  const [selectedTool,setSelectedTool]=useState('cursor');
  const [libraryOpen,setLibraryOpen]=useState(false);
  const [watchlistOpen,setWatchlistOpen]=useState(()=>window.innerWidth>=1024);
+ const [desktop,setDesktop]=useState(()=>window.matchMedia('(min-width:1024px)').matches);
+ const [marketPanelMode,setMarketPanelMode]=useState('watchlist');
+ const [viewportSymbols,setViewportSymbols]=useState([]);
+ const marketSearchRef=useRef(null);
+ useEffect(()=>{
+  const media=window.matchMedia('(min-width:1024px)');
+  const change=event=>setDesktop(event.matches);
+  media.addEventListener?.('change',change);
+  return()=>media.removeEventListener?.('change',change);
+ },[]);
+ const updateViewport=useCallback(symbols=>setViewportSymbols(old=>old.join(',')===symbols.join(',')?old:symbols),[]);
  const [marketListOpen,setMarketListOpen]=useState(false);
  const [query,setQuery]=useState('');
  const [settingsOpen,setSettingsOpen]=useState(false);
@@ -53,7 +65,8 @@ export default function GuestMarketWorkspace(){
  const instrument=instruments.find(item=>item.symbol===symbol)||instruments[0]||null;
  const active=instrument?.symbol||null;
  const tf=mapTimeframe(timeframe);
- const feed=usePublicMarketFeed(active,tf,watchlists.activeSymbols,instruments);
+ const subscriptionSymbols=useMemo(()=>[...new Set([...(watchlistOpen&&desktop?viewportSymbols:[]),...watchlists.activeSymbols])].filter(s=>instruments.some(i=>i.symbol===s)),[watchlistOpen,desktop,viewportSymbols,watchlists.activeSymbols,instruments]);
+ const feed=usePublicMarketFeed(active,tf,subscriptionSymbols,instruments);
  const market=feed.markets.find(item=>item.symbol===active)||instrument;
  const quote=feed.market.quotesBySymbol[active];
  const matches=useMemo(()=>instruments.filter(item=>(item.symbol+' '+item.name+' '+item.displaySymbol).toLowerCase().includes(query.trim().toLowerCase())),[instruments,query]);
@@ -115,8 +128,10 @@ export default function GuestMarketWorkspace(){
         positions={EMPTY} pendingOrders={EMPTY} embedded desktopEnhanced focusMode={focusMode}
         hideToolbar={!drawingTools} chartSettings={settings}/>
       </section>
-      {watchlistOpen&&!focusMode&&<aside className="acg-public-watchlist"><WatchlistSection markets={feed.markets} activeSymbol={active}
-        watchlists={watchlists} onOpenTrade={select} onAddInstrument={()=>setMarketListOpen(true)} readOnly/></aside>}
+      {watchlistOpen&&!focusMode&&<aside className="acg-public-watchlist">{desktop?<DesktopWatchlist markets={feed.markets} activeSymbol={active}
+        watchlists={watchlists} onSelectSymbol={select} readOnly mode={marketPanelMode} onModeChange={setMarketPanelMode}
+        onClose={()=>setWatchlistOpen(false)} searchRef={marketSearchRef} onViewportQuoteSymbolsChange={updateViewport}/>:<WatchlistSection markets={feed.markets} activeSymbol={active}
+        watchlists={watchlists} onOpenTrade={select} onAddInstrument={()=>setMarketListOpen(true)} readOnly/>}</aside>}
       {libraryOpen&&<aside className="acg-guest-library" aria-label="Indicators">
         <div className="acg-guest-library-header"><strong>Indicators</strong><button type="button" aria-label="Close indicators" onClick={()=>setLibraryOpen(false)}><X size={17}/></button></div>
         <IndicatorManager applied={indicators} favorites={favorites} focusInstanceId={focus} onAdd={add}

@@ -50,6 +50,7 @@ try{
     assert.equal(await guest.getByText('SAMPLE CHART DATA').count(),0);
     await guest.locator('canvas').first().waitFor({state:'visible',timeout:25000});
     await guest.locator('[data-acg-chart-history-ready="true"]').waitFor({state:'visible',timeout:25000});
+    if(width===1440){await guest.locator('[data-v4-markets-panel]').waitFor({state:'visible'});assert.equal(await guest.locator('[data-market-symbol="EURUSD"]').count(),1,'Guest uses the same V4 desktop markets panel');}
     await guest.getByRole('button',{name:'Select market'}).click();
     await guest.getByRole('group',{name:'Select instrument'}).getByRole('button',{name:/Gold/}).click();
     await page.waitForFunction(()=>document.title.includes('XAUUSD'));

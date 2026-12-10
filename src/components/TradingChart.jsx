@@ -1358,7 +1358,7 @@ export default function TradingChart({
     </span>
   );
 
-  return <div data-acg-chart-history-ready={readyKey===chartRequestKey&&!error?'true':'false'} data-acg-chart-theme={lightCanvas ? "light" : "dark"}
+  return <div data-acg-chart-series={chartRequestKey} data-acg-chart-history-ready={readyKey===chartRequestKey&&!error?'true':'false'} data-acg-chart-theme={lightCanvas ? "light" : "dark"}
     className={`relative size-full min-h-0 min-w-0 overflow-hidden ${lightCanvas ? "bg-[#FAFBFC]" : "bg-black"}`}>
     <div ref={hostRef} className="absolute inset-0" />
     {!guestCandles && !publicAccess && <ChartAlertsOverlay key={chartRequestKey} chart={readyKey===chartRequestKey?chartRef.current:null}
