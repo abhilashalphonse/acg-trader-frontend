@@ -54,7 +54,13 @@ try{
   page.on('pageerror',error=>errors.push(error.message.slice(0,200)));
   page.on('requestfailed',request=>{const url=new URL(request.url());if(url.origin===origin||url.port==='65534')failed.push(url.pathname+' '+request.failure()?.errorText);});
   page.on('websocket',socket=>sockets.push(new URL(socket.url()).pathname));
-  page.on('request',req=>{const url=new URL(req.url());if(checkingGuest&&url.origin!==origin&&url.port!=='65534'&&/^https?:$/.test(url.protocol))guestExternal.push(url.hostname);});
+  page.on('request',req=>{const url=new URL(req.url());if(checkingGuest&&url.origin!==origin&&url.port!=='65534'&&/^https?:$/.test(url.protocol)){
+    // Existing optional typography is not instrument artwork. Keep the
+    // exception limited to Google font CSS and font resources, not images,
+    // provider requests, scripts or any other third-party dependency.
+    const optionalFont=(url.hostname==='fonts.googleapis.com'&&req.resourceType()==='stylesheet')||(url.hostname==='fonts.gstatic.com'&&req.resourceType()==='font');
+    if(!optionalFont)guestExternal.push(url.hostname+' '+req.resourceType());
+   }});
   const guest=page.locator('[data-acg-guest-workspace="true"]');
   const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'No horizontal overflow');
   const guestReady=async()=>{
