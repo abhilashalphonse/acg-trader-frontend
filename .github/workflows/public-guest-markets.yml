@@ -33,7 +33,7 @@ permissions:
   contents: read
 jobs:
   guest-browser:
-    # WebKit 1.56.1 supports Ubuntu 24.04, not Ubuntu 26.04.
+    # Pin a supported Ubuntu image for browser dependencies.
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -51,6 +51,9 @@ jobs:
           node tests/ui/public-entry-auth.mjs
       - name: iPhone-sized WebKit browser acceptance (not installed iOS)
         run: |
+          # 1.56 has a known reload-after-history navigation crash (upstream #37766).
+          # Keep the identical assertions on the corrected WebKit engine.
+          npm install --no-save --no-audit --no-fund playwright@1.57.0
           npx playwright install --with-deps webkit
           ACG_TEST_WEBKIT=1 node tests/ui/public-entry-auth.mjs
       - name: Upload screenshots
