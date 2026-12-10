@@ -52,7 +52,7 @@ export default function GuestMarketWorkspace() {
   return <TradingContext.Provider value={emptyTradingStore}>
     <div className="acg-guest-workspace" data-acg-guest-workspace="true">
       <header className="acg-guest-header">
-        <a href="/" className="acg-guest-brand" aria-label="ACG Trader landing page">
+        <a href="/acg-landing-v6.html" className="acg-guest-brand" aria-label="ACG Trader landing page">
           <img src="/acg-tab-icon.svg?v=1" alt="" width="30" height="30"/>
           <span>ACG <span className="acg-guest-brand-muted">Trader</span></span>
         </a>

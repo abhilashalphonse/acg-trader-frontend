@@ -19,7 +19,10 @@ test('standalone auth uses the approved editorial message without changing sessi
  assert.doesNotMatch(jsx, /acg-auth-footer|ACG TRADER \/ WORKSPACE|Simulated trading only|Connect Prop/);
  assert.match(jsx, /aria-label=\{visible \? 'Hide password' : 'Show password'\}/);
  assert.ok(jsx.includes('/account-security.html'));
- assert.match(jsx, /href="\/" className="acg-auth-link-muted"/);
+ assert.match(jsx, /href="\/terminal" className="acg-auth-link-muted acg-auth-chart-link"/);
+ assert.match(jsx, /href="\/terminal\?acg_connect_prop=1"/);
+ assert.match(jsx, /Continue as guest/);
+ assert.doesNotMatch(jsx, /url\.searchParams\.set\('acg_onboarding_audit'/);
 });
 test('monochrome auth art is standalone and mobile layout prioritizes the form', () => {
  const css=read('src/components/StandaloneAuthPage.editorial.css');
@@ -36,4 +39,10 @@ test('monochrome auth art is standalone and mobile layout prioritizes the form',
  assert.ok(svg.startsWith('<svg'));
  assert.ok(!svg.includes('<script'));
  assert.ok(css.includes('/media/acg-auth-glass-ribbon.svg'));
+});
+test('mobile entry keeps personal auth form first and supports iOS inputs',()=>{
+ const css=read('src/components/StandaloneAuthPage.editorial.css');
+ assert.ok(css.includes('.acg-auth-story{display:none}'));
+ assert.ok(css.includes('.acg-auth-input{height:50px;font-size:16px}'));
+ assert.ok(css.includes('env(safe-area-inset-bottom)'));
 });

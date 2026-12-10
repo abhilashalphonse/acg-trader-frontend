@@ -4,6 +4,10 @@ on:
     branches: [main]
     paths:
       - 'public/acg-landing-v6.html'
+      - 'public/acg-cinema-hero.css'
+      - 'src/components/StandaloneAuthPage*'
+      - 'src/components/SessionGate.jsx'
+      - 'tests/ui/public-entry-auth.mjs'
       - 'public/manifest.webmanifest'
       - 'index.html'
       - 'tests/pwa-install.test.js'
@@ -35,11 +39,14 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           node tests/ui/public-guest-workspace.mjs
+          node tests/ui/public-entry-auth.mjs
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: public-guest-browser-screenshots
-          path: artifacts/guest-explore-markets-*.png
+          path: |
+            artifacts/guest-explore-markets-*.png
+            artifacts/public-entry-*.png
           if-no-files-found: ignore
           retention-days: 7

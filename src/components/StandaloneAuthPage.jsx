@@ -33,6 +33,7 @@ function Input({ label, type = 'text', value, onChange, autoComplete, required =
       <input id={id} className="acg-auth-input" required={required}
         type={isPassword && visible ? 'text' : type} value={value}
         placeholder={placeholder} autoComplete={autoComplete} minLength={minLength}
+        autoCapitalize="none" autoCorrect="off" spellCheck={false}
         onChange={event => onChange(event.target.value)}/>
       {isPassword && <button className="acg-auth-visibility" type="button"
         onClick={() => setVisible(current => !current)}
@@ -60,9 +61,15 @@ export default function StandaloneAuthPage() {
     const url = new URL(window.location.href);
     url.pathname = '/'; url.search = '';
     url.searchParams.set('acg_auth', next);
-    url.searchParams.set('acg_onboarding_audit', '1');
     window.history.pushState({}, '', url.pathname + url.search);
   };
+
+  // Keep the browser back/forward controls aligned with the visible form.
+  useEffect(() => {
+    const onPop = () => { setMode(authMode()); setError(''); setPassword(''); setConfirmation(''); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   // The backend selects the ACG Trader-owned demo namespace. No tenant
   // IDs, partner grants, balances or platform calculations are passed here.
@@ -152,11 +159,11 @@ export default function StandaloneAuthPage() {
     <div className="acg-auth-prism" aria-hidden="true"/>
     <div className="acg-auth-shade" aria-hidden="true"/>
     <header className="acg-auth-header">
-      <a className="acg-auth-logo" href="/" aria-label="ACG Trader home">
+      <a className="acg-auth-logo" href="/acg-landing-v6.html" aria-label="ACG Trader home">
         <img src="/acg-trader-wordmark.png" alt="ACG Trader" width="388" height="67"/>
       </a>
       <nav className="acg-auth-links" aria-label="Authentication navigation">
-        <a href="/" className="acg-auth-link-muted">Back to website <ArrowUpRight size={16} aria-hidden="true"/></a>
+        <a href="/terminal" className="acg-auth-link-muted acg-auth-chart-link">Back to charts <ArrowUpRight size={16} aria-hidden="true"/></a>
       </nav>
     </header>
     <div className="acg-auth-layout">
@@ -259,6 +266,11 @@ export default function StandaloneAuthPage() {
             </div>
           </div>}
         </>}
+        <nav className="acg-auth-alternatives" aria-label="Other ways to access ACG Trader">
+          <a href="/terminal?acg_login=1">ACG Funded sign in <ArrowUpRight size={13} aria-hidden="true"/></a>
+          <a href="/terminal?acg_connect_prop=1">Connect broker / prop account <ArrowUpRight size={13} aria-hidden="true"/></a>
+          <a href="/terminal">Continue as guest <ArrowRight size={13} aria-hidden="true"/></a>
+        </nav>
         {enabled && <div className="acg-auth-security">
           <p className="acg-auth-workspace-line">One account. Your entire workspace.</p>
           <p>Google sign-in redirects to Google. Never enter your Google password here.{' '}
