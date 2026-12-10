@@ -187,7 +187,7 @@ export class SupabaseBrowserAuth {
   }
 
   clearCallbackUrl() {
-    this.history.replaceState({}, '', '/?acg_auth=signin&acg_onboarding_audit=1');
+    this.history.replaceState({}, '', '/login');
   }
 
   readPkce() {

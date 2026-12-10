@@ -123,6 +123,7 @@ export default function TradingChart({
   onOpenIndicatorSettings = () => {},
   onRemoveIndicator = () => {},
   guestCandles = null,
+  publicAccess = false,
 }) {
   const { authenticated } = useTraderAuth();
   const { market, connection, subscribeMarket } = useTradingStore();
@@ -728,7 +729,7 @@ export default function TradingChart({
           timeframe,
           requestLimit,
           controller.signal,
-          { before: cursor },
+          { before: cursor, publicAccess },
         );
         if (disposed || controller.signal.aborted) return;
 
@@ -783,7 +784,7 @@ export default function TradingChart({
         // Guest samples are bundled and must never request private market APIs.
         const page = Array.isArray(guestCandles)
           ? { bars: guestCandles, pagination: { hasMore: false } }
-          : await fetchCandlePage(symbol, timeframe, historyLimit, controller.signal);
+          : await fetchCandlePage(symbol, timeframe, historyLimit, controller.signal, {publicAccess});
         if (disposed) return;
         const bars = Array.isArray(guestCandles)
           ? page.bars
@@ -858,7 +859,7 @@ export default function TradingChart({
       barsByTimeRef.current = new Map();
       chart.remove();
     };
-  }, [symbol, timeframe, chartMode, chartRequestKey, refreshDisplayBar, renderIndicators, decimals, minMove, historyLimit, historyProfile.max, historyProfile.page, setRealtimeTracking, chartRightBars, mobileReference, desktopEnhanced, visibleBars, showAttributionLogo, compactContext, guestCandles]);
+  }, [symbol, timeframe, chartMode, chartRequestKey, refreshDisplayBar, renderIndicators, decimals, minMove, historyLimit, historyProfile.max, historyProfile.page, setRealtimeTracking, chartRightBars, mobileReference, desktopEnhanced, visibleBars, showAttributionLogo, compactContext, guestCandles, publicAccess]);
 
   // Repaint in place: do not recreate the chart, reset zoom, or reload candles.
   useEffect(() => {
@@ -972,7 +973,7 @@ export default function TradingChart({
     const controller = new AbortController();
     void (async () => {
       try {
-        const page = await fetchCandlePage(symbol, timeframe, historyLimit, controller.signal, { force: true });
+        const page = await fetchCandlePage(symbol, timeframe, historyLimit, controller.signal, { force: true, publicAccess });
         const latest = mergeLiveCandleIntoSeries(page.bars, latestLiveCandleRef.current, historyProfile.max);
         const bars = reconcileLatestCandles(barsRef.current, latest, historyProfile.max);
         if (!bars.length || controller.signal.aborted || !seriesRef.current) return;
@@ -989,7 +990,7 @@ export default function TradingChart({
     })();
 
     return () => controller.abort();
-  }, [refreshDisplayBar, chartMode, connection?.status, historyLimit, historyProfile.max, renderIndicators, symbol, timeframe, guestCandles]);
+  }, [refreshDisplayBar, chartMode, connection?.status, historyLimit, historyProfile.max, renderIndicators, symbol, timeframe, guestCandles, publicAccess]);
 
   useEffect(() => {
     const previousRevision = previousHistoryRecoveryRevisionRef.current;
@@ -1008,8 +1009,8 @@ export default function TradingChart({
         // stays connected. Invalidate every local page for this series, then
         // force authoritative REST history. Preserve already-loaded older bars
         // while replacing the recovered overlap.
-        invalidateCandleCache(symbol, timeframe);
-        const page = await fetchCandlePage(symbol, timeframe, historyLimit, controller.signal, { force: true });
+        invalidateCandleCache(symbol, timeframe, publicAccess);
+        const page = await fetchCandlePage(symbol, timeframe, historyLimit, controller.signal, { force: true, publicAccess });
         const latest = mergeLiveCandleIntoSeries(page.bars, latestLiveCandleRef.current, historyProfile.max);
         const bars = reconcileLatestCandles(barsRef.current, latest, historyProfile.max);
         if (!bars.length || controller.signal.aborted || !seriesRef.current) return;
@@ -1026,7 +1027,7 @@ export default function TradingChart({
     })();
 
     return () => controller.abort();
-  }, [refreshDisplayBar, chartMode, historyLimit, historyProfile.max, historyRecoveryRevision, renderIndicators, symbol, timeframe, guestCandles]);
+  }, [refreshDisplayBar, chartMode, historyLimit, historyProfile.max, historyRecoveryRevision, renderIndicators, symbol, timeframe, guestCandles, publicAccess]);
 
   useEffect(() => {
     const syncPaneLayout = () => {
@@ -1264,8 +1265,8 @@ export default function TradingChart({
       barsByTimeRef.current.set(Number(next.time), next);
       seriesRef.current.update(toSeriesPoint(next, chartMode));
     }
-    refreshDisplayBar(); scheduleIndicatorUpdate(); if (shouldAutoFollow) chartRef.current?.timeScale().scrollToRealTime(); mergeLiveBarIntoCache(symbol, timeframe, next, historyLimit);
-  }, [refreshDisplayBar, chartMode, historyLimit, historyProfile.max, liveCandle, scheduleIndicatorUpdate, updateIndicatorData, symbol, timeframe]);
+    refreshDisplayBar(); scheduleIndicatorUpdate(); if (shouldAutoFollow) chartRef.current?.timeScale().scrollToRealTime(); mergeLiveBarIntoCache(symbol, timeframe, next, historyLimit, publicAccess);
+  }, [refreshDisplayBar, chartMode, historyLimit, historyProfile.max, liveCandle, scheduleIndicatorUpdate, updateIndicatorData, symbol, timeframe, publicAccess]);
 
   const ohlc = displayBar;
   useEffect(() => {
@@ -1357,10 +1358,10 @@ export default function TradingChart({
     </span>
   );
 
-  return <div data-acg-chart-theme={lightCanvas ? "light" : "dark"}
+  return <div data-acg-chart-series={chartRequestKey} data-acg-chart-history-ready={readyKey===chartRequestKey&&!error?'true':'false'} data-acg-chart-theme={lightCanvas ? "light" : "dark"}
     className={`relative size-full min-h-0 min-w-0 overflow-hidden ${lightCanvas ? "bg-[#FAFBFC]" : "bg-black"}`}>
     <div ref={hostRef} className="absolute inset-0" />
-    {!guestCandles && <ChartAlertsOverlay key={chartRequestKey} chart={readyKey===chartRequestKey?chartRef.current:null}
+    {!guestCandles && !publicAccess && <ChartAlertsOverlay key={chartRequestKey} chart={readyKey===chartRequestKey?chartRef.current:null}
       series={readyKey===chartRequestKey?seriesRef.current:null} hostRef={hostRef}
       symbol={symbol} instrument={instrument} theme={lightCanvas?'light':'dark'}/>}
     {mobileReference && (
@@ -1405,7 +1406,7 @@ export default function TradingChart({
         </>
       ) : lightCanvas ? (
         <>
-          <ChartInstrumentHeader instrument={instrument} symbol={symbol} timeframe={timeframe}
+          <ChartInstrumentHeader instrument={instrument} symbol={symbol} timeframe={timeframe} sampleOnly={Array.isArray(guestCandles)} localArtwork={publicAccess}
             light compact={compactContext} />
           {!compactContext && <div data-testid="chart-ohlc"
             className="mt-[5px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] leading-[15px] tabular-nums">
@@ -1432,7 +1433,7 @@ export default function TradingChart({
         </>
       ) : (
         <>
-          <ChartInstrumentHeader instrument={instrument} symbol={symbol} timeframe={timeframe}
+          <ChartInstrumentHeader instrument={instrument} symbol={symbol} timeframe={timeframe} sampleOnly={Array.isArray(guestCandles)} localArtwork={publicAccess}
             compact={compactContext} />
           {!compactContext && <div data-testid="chart-ohlc" className="mt-1 flex flex-wrap gap-x-2 whitespace-nowrap font-medium"
             style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}><span>O <b className={lightCanvas ? undefined : "text-[#aab9c8]"} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{format(ohlc?.open)}</b></span><span>H <b className={lightCanvas ? undefined : "text-[#aab9c8]"} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{format(ohlc?.high)}</b></span><span>L <b className={lightCanvas ? undefined : "text-[#aab9c8]"} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{format(ohlc?.low)}</b></span><span>C <b className={lightCanvas ? undefined : "text-[#aab9c8]"} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{format(ohlc?.close)}</b></span>{candleChange != null && <span className={`font-semibold ${lightCanvas ? "" : candleChangeTone}`} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{signed(candleChange, value => value.toFixed(decimals))}{candleChangePercent != null ? ` (${signed(candleChangePercent, value => value.toFixed(2))}%)` : ''}</span>}</div>}

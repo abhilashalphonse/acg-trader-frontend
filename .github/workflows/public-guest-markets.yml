@@ -4,12 +4,24 @@ on:
     branches: [main]
     paths:
       - 'public/acg-landing-v6.html'
+      - 'public/acg-cinema-hero.css'
+      - 'src/components/StandaloneAuthPage*'
+      - 'src/components/SessionGate.jsx'
+      - 'tests/ui/public-entry-auth.mjs'
       - 'public/manifest.webmanifest'
+      - 'public/icons/**'
+      - 'src/styles/acg-pure-black.css'
+      - 'src/pages/MobileTraderShell.jsx'
       - 'index.html'
       - 'tests/pwa-install.test.js'
       - 'src/main.jsx'
       - 'src/public/**'
+      - 'src/api/publicMarket.js'
+      - 'src/services/marketData.js'
+      - 'tests/ui/public-market-fixture.mjs'
       - 'src/components/PublicTerminalGate.jsx'
+      - 'src/components/trading-v2/ChartInstrumentHeader.jsx'
+      - 'src/landing/landing-routing.js'
       - 'src/components/public/**'
       - 'src/components/TradingChart.jsx'
       - 'src/components/trading-v2/ChartArea.jsx'
@@ -21,7 +33,8 @@ permissions:
   contents: read
 jobs:
   guest-browser:
-    runs-on: ubuntu-latest
+    # Pin a supported Ubuntu image for browser dependencies.
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -31,15 +44,25 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --test tests/public-guest-markets.test.js tests/pwa-install.test.js
-      - name: Guest browser acceptance with no provider subscriptions
+      - name: Public read-only market and browser acceptance (CI fixture)
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           node tests/ui/public-guest-workspace.mjs
+          node tests/ui/public-entry-auth.mjs
+      - name: iPhone-sized WebKit browser acceptance (not installed iOS)
+        run: |
+          # 1.56 has a known reload-after-history navigation crash (upstream #37766).
+          # Keep the identical assertions on the corrected WebKit engine.
+          npm install --no-save --no-audit --no-fund playwright@1.57.0
+          npx playwright install --with-deps webkit
+          ACG_TEST_WEBKIT=1 node tests/ui/public-entry-auth.mjs
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: public-guest-browser-screenshots
-          path: artifacts/guest-explore-markets-*.png
+          path: |
+            artifacts/guest-explore-markets-*.png
+            artifacts/public-entry-*.png
           if-no-files-found: ignore
           retention-days: 7

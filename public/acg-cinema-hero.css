@@ -82,3 +82,25 @@ header.site-header .header-actions .btn-white:hover{background:#fff}
  .acg-cinema-video{display:none!important}
  .acg-cinema-btn{transition:none}
 }
+/* Public chart entry remains primary on both desktop and mobile. */
+header.site-header .mobile-quick-login{display:none}
+.acg-cinema-enterprise{display:inline-flex;align-items:center;gap:6px;pointer-events:auto;color:#e5e5e8;font-size:12px;line-height:1.5;margin:18px auto 0;text-decoration:underline;text-underline-offset:4px}
+.acg-mobile-install{color:#aaa;font-size:12px;line-height:1.6;max-width:380px;margin:12px auto 0}
+@media(max-width:900px){
+ header.site-header .mobile-quick-login{display:inline-flex;align-items:center;justify-content:center;min-height:44px;margin-left:auto;padding:0 6px;font-size:13px;font-weight:600;color:#f5f5f6;white-space:nowrap}
+ header.site-header .mobile-nav{flex:none}
+}
+@media(max-width:380px){
+ header.site-header .header-inner{gap:7px}
+ header.site-header .brand-original{width:116px}
+ header.site-header .mobile-nav summary{padding-inline:10px}
+}
+@media(max-width:760px){.acg-mobile-install{margin-left:0;margin-right:0}}
+
+/* Preserve full-bleed film, keep the actionable header and hero text clear of
+   the iOS notch in portrait and landscape standalone mode. */
+@media(max-width:900px){
+ header.site-header{padding-top:env(safe-area-inset-top,0px)}
+ header.site-header .header-inner{padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ .acg-cinema-content{padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-bottom:max(24px,env(safe-area-inset-bottom,0px))}
+}

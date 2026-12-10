@@ -192,10 +192,10 @@ function CircleShell({ size, children, className = '' }) {
   );
 }
 
-function FlagVisual({ currency, size }) {
+function FlagVisual({ currency, size, localOnly = false }) {
   const normalized = String(currency || '').toUpperCase();
   const region = CURRENCY_REGIONS[normalized];
-  const src = flagImageUrl(region);
+  const src = localOnly ? (['EU','US'].includes(region) ? '/instruments/'+region.toLowerCase()+'.svg' : '') : flagImageUrl(region);
   const [failed, setFailed] = useState(false);
 
   return (
@@ -304,9 +304,9 @@ function CommodityVisual({ symbol, size }) {
   );
 }
 
-function IndexVisual({ symbol, size }) {
+function IndexVisual({ symbol, size, localOnly=false }) {
   const region = INDEX_REGIONS[symbol];
-  const src = flagImageUrl(region);
+  const src = localOnly ? (['EU','US'].includes(region)?'/instruments/'+region.toLowerCase()+'.svg':'') : flagImageUrl(region);
   const [failed, setFailed] = useState(false);
 
   return (
@@ -377,7 +377,30 @@ function RemoteOrFallback({ src, failedUrls, onBroken, instrument, size, token =
   );
 }
 
-export default function InstrumentAvatar({ instrument, size = 30, className = '', singleAsset = false }) {
+// Sample charts use the same artwork primitives and proportions as the terminal,
+ // but never read remote identities, cached provider artwork or third-party flags.
+function LocalSampleAvatar({instrument,size=30,className=''}) {
+  const symbol=String(instrument?.symbol||'').toUpperCase();
+  const assetClass=String(instrument?.assetClass||'').toUpperCase();
+  const [base,quote]=pairTokens(instrument);
+  const outer=Math.max(20,Math.min(40,Number(size)||30));
+  const coin=Math.max(14,Math.min(29,Math.round(outer*.7)));
+  const visual=assetClass==='FOREX'
+    ? <><span className="absolute bottom-0 left-0 z-0"><FlagVisual key={quote} currency={quote} size={coin} localOnly/></span>
+        <span className="absolute right-0 top-0 z-10"><FlagVisual key={base} currency={base} size={coin} localOnly/></span></>
+    : assetClass==='CRYPTO' ? <CryptoVisual token={base} size={outer}/>
+    : assetClass==='METAL' ? <MetalVisual symbol={symbol} size={outer}/>
+    : assetClass==='ENERGY' ? <EnergyVisual symbol={symbol} size={outer}/>
+    : assetClass==='INDEX' ? <IndexVisual symbol={symbol} size={outer} localOnly/>
+    : assetClass==='EQUITY' ? <EquityVisual symbol={symbol} size={outer}/>
+    : <CommodityVisual symbol={symbol} size={outer}/>;
+  return <span data-acg-local-sample-icon className={`relative inline-grid shrink-0 place-items-center ${className}`}
+    style={{width:outer,height:outer}} aria-hidden="true" title={instrument?.name||symbol}>{visual}</span>;
+}
+export default function InstrumentAvatar({sampleOnly=false,...props}) {
+  return sampleOnly ? <LocalSampleAvatar {...props}/> : <RemoteInstrumentAvatar {...props}/>;
+}
+function RemoteInstrumentAvatar({ instrument, size = 30, className = '', singleAsset = false }) {
   const symbol = String(instrument?.symbol || '').toUpperCase();
   const assetClass = String(instrument?.assetClass || '').toUpperCase();
   const rootRef = useRef(null);

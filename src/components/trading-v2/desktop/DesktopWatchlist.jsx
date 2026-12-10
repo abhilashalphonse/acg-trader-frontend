@@ -56,11 +56,11 @@ const COMMODITY_VIEWS = [
 ];
 const POPULAR_SYMBOLS = ['EURUSD','GBPUSD','USDJPY','XAUUSD','XAGUSD','BTCUSD','ETHUSD','US100','NAS100','US30','SPX500','GER40','UK100'];
 
-function loadPrefs() {
+function loadPrefs(storageKey=PREFS_KEY) {
   const fallback = { columns: ['last', 'changeValue', 'change'] };
   if (typeof window === 'undefined') return fallback;
   try {
-    const stored = JSON.parse(window.localStorage.getItem(PREFS_KEY) || 'null');
+    const stored = JSON.parse(window.localStorage.getItem(storageKey) || 'null');
     let columns = Array.isArray(stored?.columns)
       ? stored.columns.filter(item => COLUMN_OPTIONS.some(([id]) => id === item)).slice(0, 5)
       : fallback.columns;
@@ -71,10 +71,10 @@ function loadPrefs() {
   }
 }
 
-function loadRecent() {
+function loadRecent(storageKey=RECENT_KEY) {
   if (typeof window === 'undefined') return [];
   try {
-    const value = JSON.parse(window.localStorage.getItem(RECENT_KEY) || '[]');
+    const value = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
     return Array.isArray(value) ? value.filter(Boolean).slice(0, 12) : [];
   } catch {
     return [];
@@ -217,8 +217,12 @@ export default function DesktopWatchlist({
   searchRef,
   onNotice = () => {},
   onViewportQuoteSymbolsChange = () => {},
+  readOnly = false,
 }) {
-  const alerts=useAlerts();
+  const alertContext=useAlerts();
+  const alerts=readOnly?null:alertContext;
+  const prefsKey=readOnly?'acg-trader-public-desktop-watchlist-v1':PREFS_KEY;
+  const recentKey=readOnly?'acg-trader-public-recent-markets-v1':RECENT_KEY;
   const [alertMenu,setAlertMenu]=useState(null);
   const alertMenuRef=useRef(null);
   useEffect(()=>{
@@ -242,7 +246,7 @@ export default function DesktopWatchlist({
   const [search, setSearch] = useState('');
   const [listMenuOpen, setListMenuOpen] = useState(false);
   const [columnsOpen, setColumnsOpen] = useState(false);
-  const [prefs, setPrefs] = useState(loadPrefs);
+  const [prefs, setPrefs] = useState(()=>loadPrefs(prefsKey));
   const [dragSymbol, setDragSymbol] = useState(null);
   const [category, setCategory] = useState(V4_MARKETS_ENABLED?'forex':'all');
   const [stockCountry, setStockCountry] = useState('us');
@@ -252,22 +256,22 @@ export default function DesktopWatchlist({
   const [commodityView, setCommodityView] = useState('all');
   const [marketView, setMarketView] = useState(V4_MARKETS_ENABLED ? 'popular' : 'all');
   const [sort, setSort] = useState({ key: 'symbol', direction: 'asc' });
-  const [recent, setRecent] = useState(loadRecent);
+  const [recent, setRecent] = useState(()=>loadRecent(recentKey));
   const rowRefs = useRef(new Map());
   const scrollRef = useRef(null);
 
   useEffect(() => {
-    try { window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* optional preference */ }
-  }, [prefs]);
+    try { window.localStorage.setItem(prefsKey, JSON.stringify(prefs)); } catch { /* optional preference */ }
+  }, [prefs,prefsKey]);
 
   useEffect(() => {
     if (!activeSymbol) return;
     setRecent(current => {
       const next = [activeSymbol, ...current.filter(symbol => symbol !== activeSymbol)].slice(0, 12);
-      try { window.localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* optional */ }
+      try { window.localStorage.setItem(recentKey, JSON.stringify(next)); } catch { /* optional */ }
       return next;
     });
-  }, [activeSymbol]);
+  }, [activeSymbol,recentKey]);
 
   const watched = useMemo(() => new Set(watchlists?.activeSymbols || []), [watchlists?.activeSymbols]);
   const v4Category = V4_MARKETS_ENABLED && mode === 'watchlist' ? 'favorites' : category;
@@ -432,7 +436,7 @@ export default function DesktopWatchlist({
     onSelectSymbol(symbol);
     setRecent(current => {
       const next = [symbol, ...current.filter(item => item !== symbol)].slice(0, 12);
-      try { window.localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch { /* optional */ }
+      try { window.localStorage.setItem(recentKey, JSON.stringify(next)); } catch { /* optional */ }
       return next;
     });
   };
@@ -581,7 +585,7 @@ export default function DesktopWatchlist({
                   aria-current={selected?'true':undefined}
                   aria-label={`Open ${displaySymbol(item.symbol)} chart`}>
                   <span className="acg-v4-market-instrument">
-                    <span className="acg-v4-market-avatar"><InstrumentAvatar instrument={item} size={23}/></span>
+                    <span className="acg-v4-market-avatar"><InstrumentAvatar instrument={item} sampleOnly={readOnly} size={23}/></span>
                     <span className="acg-v4-market-instrument-text">
                       <strong className="acg-v4-market-symbol">{commodityDisplaySymbol(item)||item.displaySymbol||displaySymbol(item.symbol)}{alertCount(item.symbol)>0&&<Bell className="acg-watchlist-alert-badge" size={11} aria-label={alertCount(item.symbol)+' active alerts'}><title>{alertCount(item.symbol)} active alerts</title></Bell>}</strong>
                       <small className="acg-v4-market-subtitle" title={subtitle}>{subtitle}</small>
@@ -724,7 +728,7 @@ export default function DesktopWatchlist({
             >
               <button type="button" onClick={() => selectInstrument(item.symbol)} className="flex min-w-0 items-center gap-1.5 py-2 text-left">
                 {mode !== 'markets' && !search && isWatched && <GripVertical size={9} className="shrink-0 text-[#44515D]"/>}
-                <InstrumentAvatar instrument={item} size={21}/>
+                <InstrumentAvatar instrument={item} sampleOnly={readOnly} size={21}/>
                 <span className="min-w-0">
                   <b className="block truncate text-[11px] font-semibold text-[#E6EDF3]">{commodityDisplaySymbol(item) || item.displaySymbol || displaySymbol(item.symbol)}{alertCount(item.symbol)>0&&<Bell className="acg-watchlist-alert-badge" size={11} aria-label={alertCount(item.symbol)+' active alerts'}/>}</b>
                   <small className="mt-0.5 flex min-w-0 items-center gap-1 truncate text-[8px]">

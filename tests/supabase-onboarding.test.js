@@ -65,7 +65,7 @@ test('authorization code exchange requires same-browser verifier, consumes code 
  assert.equal(fx.calls.length,1);
  assert.deepEqual(JSON.parse(fx.calls[0].opts.body),{auth_code:'opaque-code',code_verifier:verifier});
  assert.equal(fx.auth.readPkce(),null);
- assert.equal(fx.getHistory(),'/?acg_auth=signin&acg_onboarding_audit=1');
+ assert.equal(fx.getHistory(),'/login');
 });
 test('callback without a corresponding verifier fails closed',async()=>{
  const fx=fixture();
@@ -79,7 +79,7 @@ test('recovery and token-hash callback never expose provider tokens in URL',asyn
  assert.equal(fx.auth.readPkce().kind,'recovery');
  const verified=await fx.auth.consumeCallback('https://acg-trader.web.app/auth/callback?token_hash=opaque-hash&type=recovery');
  assert.equal(verified.kind,'recovery');
- assert.equal(fx.getHistory(),'/?acg_auth=signin&acg_onboarding_audit=1');
+ assert.equal(fx.getHistory(),'/login');
  assert.deepEqual(JSON.parse(fx.calls[1].opts.body),{token_hash:'opaque-hash',type:'recovery'});
 });
 test('refresh rotates Supabase provider token and sign out clears local storage',async()=>{

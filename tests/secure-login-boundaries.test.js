@@ -54,7 +54,7 @@ test('provider-controlled callback error text cannot be injected into login UI',
   await assert.rejects(x.auth.consumeCallback(
     'https://acg-trader.web.app/auth/callback?error=access_denied&error_description=' + encodeURIComponent(hostile),
   ), /Authentication could not be completed/);
-  assert.equal(x.getScrubbed(), '/?acg_auth=signin&acg_onboarding_audit=1');
+  assert.equal(x.getScrubbed(), '/login');
   assert.equal(x.calls.length, 0);
 });
 
@@ -63,7 +63,7 @@ test('unsolicited recovery token hashes fail closed without an initiating sessio
   await assert.rejects(x.auth.consumeCallback(
     'https://acg-trader.web.app/auth/callback?token_hash=forged&type=recovery',
   ), /expired or belongs to another browser/);
-  assert.equal(x.getScrubbed(), '/?acg_auth=signin&acg_onboarding_audit=1');
+  assert.equal(x.getScrubbed(), '/login');
   assert.equal(x.calls.length, 0);
 });
 
@@ -81,7 +81,7 @@ test('failed callback exchange still removes the authentication code from browse
   await x.auth.preparePkce('google');
   x.setResponder(()=>({error:'invalid_grant',message:'Expired token'}));
   await assert.rejects(x.auth.consumeCallback('https://acg-trader.web.app/auth/callback?code=bad-code'), /Expired token/);
-  assert.equal(x.getScrubbed(), '/?acg_auth=signin&acg_onboarding_audit=1');
+  assert.equal(x.getScrubbed(), '/login');
 });
 
 test('Hosting prohibits inline scripts and allows only the audited first-party motion file on public landing', () => {
@@ -95,7 +95,7 @@ test('Hosting prohibits inline scripts and allows only the audited first-party m
   assert.match(csp,/form-action 'self'/);
   const html=readFileSync(new URL('../public/acg-landing-v6.html',import.meta.url),'utf8');
   const tags = [...html.matchAll(/<script\b[^>]*>/g)].map(x => x[0]);
-  assert.deepEqual(tags, ['<script src="/acg-landing-motion.js?v=20261121-mobile-recovery1" defer>']);
+  assert.deepEqual(tags, ['<script src="/acg-landing-motion.js?v=20261210-clean-routes" defer>']);
   assert.doesNotMatch(html, /<script\b[^>]*>[\s\S]+?<\/script>/i);
   const motion = readFileSync(new URL('../public/acg-landing-motion.js', import.meta.url), 'utf8');
   assert.doesNotMatch(motion, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|document\.cookie|eval\s*\(|new Function\s*\(/);

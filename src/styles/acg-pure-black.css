@@ -2575,3 +2575,7 @@ button:hover:not(:disabled){--acg-hover-surface:#181818}
     touch-action:pan-y;
   }
 }
+
+/* Left/right landscape insets are handled at the shell; existing mobile
+   headers and execution docks already own the top/bottom insets. */
+.acg-mobile-safe-shell{box-sizing:border-box;padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}

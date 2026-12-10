@@ -46,6 +46,7 @@ export default function WatchlistSection({
   onOpenTrade = () => {},
   onAddInstrument = () => {},
   watchlists = null,
+  readOnly = false,
 }) {
   const [listOpen, setListOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -84,7 +85,7 @@ export default function WatchlistSection({
         <div>
           <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[#5e7489]">Markets</p>
           <h1 className="mt-1 text-[26px] font-black tracking-[-0.045em] text-[#f5f8fb]">Watchlist</h1>
-          <p className="mt-1 text-[10px] text-[#6f8296]">Fast access to the markets you actually trade.</p>
+          <p className="mt-1 text-[10px] text-[#6f8296]">{readOnly?'Your favorite markets and live prices.':'Fast access to the markets you actually trade.'}</p>
         </div>
         <button
           type="button"
@@ -168,7 +169,7 @@ export default function WatchlistSection({
                 className={`flex items-center gap-2 border-b border-white/[0.08] px-3 py-2.5 last:border-b-0 ${draggedSymbol === item.symbol ? 'opacity-50' : ''}`}
               >
                 <GripVertical size={15} className="shrink-0 cursor-grab text-[#53687b]" />
-                <InstrumentAvatar instrument={item} size={28} />
+                <InstrumentAvatar instrument={item} sampleOnly={readOnly} size={28} />
                 <div className="min-w-0 flex-1">
                   <strong className="block truncate text-[11px] font-black text-[#eaf1f6]">{displaySymbol(item)}</strong>
                   <span className={`mt-1 flex items-center gap-1.5 text-[7px] font-bold ${status.className}`}>
@@ -215,7 +216,7 @@ export default function WatchlistSection({
             >
               {selected && <span className="absolute bottom-2 left-0 top-2 w-0.5 rounded-r bg-[#101010]" />}
               <span className="flex min-w-0 items-center gap-2">
-                <InstrumentAvatar instrument={item} size={30} />
+                <InstrumentAvatar instrument={item} sampleOnly={readOnly} size={30} />
                 <span className="min-w-0">
                   <strong className="block truncate text-[11px] font-black tracking-[-0.015em] text-[#edf3f7]">{displaySymbol(item)}</strong>
                   <span className={`mt-1 flex items-center gap-1.5 text-[7px] font-bold ${status.className}`}>
@@ -234,7 +235,7 @@ export default function WatchlistSection({
             <div>
               <Star size={25} className="mx-auto text-[#466075]" />
               <strong className="mt-3 block text-[12px] text-[#aebdca]">{activeList.name} is empty</strong>
-              <p className="mt-1 text-[9px] leading-4 text-[#62778b]">Add the markets you trade most. The full 300-market universe stays in Add markets.</p>
+              <p className="mt-1 text-[9px] leading-4 text-[#62778b]">{readOnly?'Add markets you want to follow.':'Add the markets you trade most. The full 300-market universe stays in Add markets.'}</p>
               <button
                 type="button"
                 onClick={onAddInstrument}

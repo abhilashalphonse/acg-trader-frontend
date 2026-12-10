@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import ACGStartupLoader from './ACGStartupLoader.jsx';
 import { approvedFundedUrl } from '../security/approvedAuthUrls.js';
+import {isBrokerLogin,isNativeAccountLogin} from '../landing/landing-routing.js';
 
 function presentAuthError(error) {
   if (!error) return '';
@@ -43,7 +44,7 @@ export default function SessionGate({ children }) {
   // The new marketing entry is isolated from the legacy ACG Funded gate.
   // The existing backend native auth endpoint resolves tenant by slug.
   const connectProp = typeof window !== 'undefined'
-    && new URLSearchParams(window.location.search).get('acg_connect_prop') === '1';
+    && isBrokerLogin(window.location.pathname,window.location.search);
   const configuredTenant = String(import.meta.env.VITE_ACG_TRADER_TENANT || 'acg-funded').trim();
   const fundedUrl = approvedFundedUrl(import.meta.env.VITE_ACG_FUNDED_URL || 'https://acgfunded.com');
   const [form, setForm] = useState({ tenant: '', login: '', password: '' });
@@ -51,6 +52,12 @@ export default function SessionGate({ children }) {
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (auth.authenticated && isNativeAccountLogin(window.location.pathname)) {
+      window.history.replaceState(window.history.state, '', '/terminal');
+    }
+  }, [auth.authenticated]);
 
   if (auth.status === 'bootstrapping' || auth.status === 'authenticating') {
     return <ACGStartupLoader />;
@@ -95,11 +102,15 @@ export default function SessionGate({ children }) {
         }}
       />
 
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-[520px] flex-col px-5 pb-[max(28px,env(safe-area-inset-bottom))] pt-[max(84px,calc(env(safe-area-inset-top)+48px))] sm:px-7 lg:max-w-none lg:items-center lg:justify-center lg:px-6 lg:py-10">
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-[520px] flex-col px-5 pb-[max(28px,env(safe-area-inset-bottom))] pt-[max(24px,calc(env(safe-area-inset-top)+16px))] sm:px-7 lg:max-w-none lg:items-center lg:justify-center lg:px-6 lg:py-10">
         <form
           onSubmit={submit}
           className="w-full lg:max-w-[460px] lg:rounded-[26px] lg:border lg:border-white/[0.09] lg:bg-[#0b0b0c] lg:p-8 lg:shadow-[0_32px_90px_rgba(0,0,0,.5)]"
         >
+          <nav aria-label="Account access navigation" className="mb-5 flex flex-wrap items-center justify-between gap-3 text-[12px] font-semibold text-[#b8b8bc]">
+            <a href="/terminal" className="inline-flex min-h-11 items-center gap-1 hover:text-white">Back to charts <ArrowUpRight size={13} aria-hidden="true"/></a>
+            <a href="/login" className="inline-flex min-h-11 items-center hover:text-white">Personal account</a>
+          </nav>
           <header>
             <img
               src="/acg-logo.png"
@@ -108,7 +119,7 @@ export default function SessionGate({ children }) {
               draggable="false"
             />
             <h1 className="mt-7 text-[30px] font-black leading-none tracking-[-0.045em] text-white lg:mt-6">
-              ACG Trader
+              {connectProp ? 'Connect your account' : 'ACG Funded sign in'}
             </h1>
             <p className="mt-3 max-w-[360px] text-[14px] leading-6 text-[#8b8d93] lg:text-[13px] lg:leading-5">
               {connectProp
@@ -168,7 +179,7 @@ export default function SessionGate({ children }) {
           {connectProp && (
             <p className="mt-4 text-center text-[12px] leading-5 text-[#8c8f96]">
               Have an ACG Funded trading account?{' '}
-              <a href="/terminal?acg_login=1" className="font-semibold text-[#e4e5e8] underline underline-offset-2 hover:text-white">
+              <a href="/login/funded" className="font-semibold text-[#e4e5e8] underline underline-offset-2 hover:text-white">
                 Use ACG Funded sign in
               </a>
             </p>

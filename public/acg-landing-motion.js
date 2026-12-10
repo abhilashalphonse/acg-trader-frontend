@@ -7,6 +7,12 @@
 (() => {
   'use strict';
 
+  // Static hosting fallback and old bookmarks: the displayed document is the
+  // public homepage. Keep its address canonical without another navigation.
+  if (['/acg-landing-v6.html','/acg-landing-v6'].includes(window.location.pathname)) {
+    window.history.replaceState(window.history.state, '', '/' + window.location.search + window.location.hash);
+  }
+
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const saveData = () => navigator.connection?.saveData === true;
   const supportsObserver = typeof IntersectionObserver === 'function';

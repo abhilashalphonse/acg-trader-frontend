@@ -3,7 +3,7 @@ import { authApi } from '../api/auth.js';
 import { ApiError } from '../api/client.js';
 import { SESSION_STORAGE_KEY } from '../api/config.js';
 import { SupabaseBrowserAuth } from './supabase-browser.js';
-import { ACTIVE_TERMINAL_MARKER } from '../landing/landing-routing.js';
+import { setReturningSessionHint } from '../landing/landing-routing.js';
 import { canRenderTraderWorkspace } from './sessionAuthorization.js';
 
 export const AuthContext = createContext(null);
@@ -78,6 +78,7 @@ export function AuthProvider({ children }) {
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const sessionRef = useRef(null);
+  const authMutationEpochRef=useRef(0);
   const refreshPromiseRef = useRef(null);
   const refreshRetryRef = useRef(null);
   const retryTimerRef = useRef(null);
@@ -90,7 +91,7 @@ export function AuthProvider({ children }) {
     setError(null);
     if (next) {
       clearLegacyStoredSession();
-      try { window.sessionStorage.setItem(ACTIVE_TERMINAL_MARKER, '1'); } catch { /* private mode */ }
+      setReturningSessionHint(true);
     }
   }, []);
 
@@ -100,7 +101,7 @@ export function AuthProvider({ children }) {
     setStatus('anonymous');
     setError(reason ? (reason instanceof Error ? reason : new Error(String(reason))) : null);
     clearLegacyStoredSession();
-    try { window.sessionStorage.removeItem(ACTIVE_TERMINAL_MARKER); } catch { /* private mode */ }
+    setReturningSessionHint(false);
   }, []);
 
   const markReauthRequired = useCallback(reason => {
@@ -253,6 +254,7 @@ export function AuthProvider({ children }) {
   }, [commitSession, ensureFreshAccessToken, refreshSession]);
 
   const exchangeTicket = useCallback(async ticket => {
+    authMutationEpochRef.current++;
     setStatus('authenticating');
     setError(null);
     try {
@@ -267,6 +269,7 @@ export function AuthProvider({ children }) {
   }, [commitSession, hardClearSession]);
 
   const login = useCallback(async credentials => {
+    authMutationEpochRef.current++;
     setStatus('authenticating');
     setError(null);
     try {
@@ -282,6 +285,7 @@ export function AuthProvider({ children }) {
   }, [commitSession]);
 
   const loginPersonalDemo = useCallback(async identityToken => {
+    authMutationEpochRef.current++;
     setStatus('authenticating');
     setError(null);
     try {
@@ -303,6 +307,7 @@ export function AuthProvider({ children }) {
   }, [commitSession]);
 
   const logout = useCallback(async () => {
+    authMutationEpochRef.current++;
     const token = sessionRef.current?.accessToken || null;
     const wasSupabase = sessionRef.current?.principal?.authMethod === 'SUPABASE';
     // Do not present a successful logout while the HttpOnly refresh cookie
@@ -383,17 +388,25 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     const controller = new AbortController();
+    const epoch=authMutationEpochRef.current;
+    const obsolete=()=>controller.signal.aborted||epoch!==authMutationEpochRef.current;
     const timer = window.setTimeout(() => {
       void (async () => {
+        if(obsolete())return;
         const ticket = federationTicketFromUrl();
         if (ticket) {
           clearFederationTicketFromUrl();
           try {
             const response = await authApi.exchangeFederationTicket(ticket, controller.signal);
-            if (controller.signal.aborted) return;
+            if (obsolete()) return;
             commitSession(sessionFromAuthResponse(response));
+            // Legacy root federation launches end at the canonical terminal.
+            if (window.location.pathname === '/') {
+              const current = new URL(window.location.href);
+              window.history.replaceState(window.history.state, '', '/terminal' + current.search + current.hash);
+            }
           } catch (nextError) {
-            if (controller.signal.aborted) return;
+            if (obsolete()) return;
             hardClearSession(nextError);
           }
           return;
@@ -402,14 +415,12 @@ export function AuthProvider({ children }) {
         const legacy = readLegacyStoredSession();
         try {
           const response = await authApi.refresh(legacy?.accessToken || null, controller.signal);
-          if (controller.signal.aborted) return;
+          if (obsolete()) return;
           commitSession(sessionFromAuthResponse(response));
         } catch (nextError) {
-          if (controller.signal.aborted) return;
+          if (obsolete()) return;
           if (nextError?.status === 401) {
-            clearLegacyStoredSession();
-            setStatus('anonymous');
-            setError(null);
+            hardClearSession(null);
           } else {
             // Never present the protected terminal as authenticated when the
             // backend cannot verify the session, including legacy access tokens.

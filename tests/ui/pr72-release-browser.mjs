@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import path from 'node:path';
 import { waitForExecutableProviderQuote, withStaleQuoteRecovery } from './pr72-quote-recovery.mjs';
 import process from 'node:process';
 const require = createRequire(import.meta.url);
@@ -169,13 +170,66 @@ try {
   const native = await nativeContext.newPage();
   const pageErrors=[];
   native.on('pageerror',err=>pageErrors.push(err.name));
-  await native.goto(ui+'?acg_login=1');
-  await native.getByRole('textbox',{name:'Trading Account ID'}).fill(privateData.nativeLogin);
+  const publicAcceptance=process.env.PR72_PUBLIC_MARKET_ACCEPTANCE==='1';
+  const publicRequests=[],publicSockets=[];
+  const collectRequest=request=>publicRequests.push({path:new URL(request.url()).pathname,method:request.method(),authorization:Boolean(request.headers()['authorization'])});
+  const collectSocket=socket=>publicSockets.push(new URL(socket.url()).pathname);
+  if(publicAcceptance){
+    assert.equal(expectedProvider,'mt5','Public real-feed acceptance requires native MT5');
+    native.on('request',collectRequest);native.on('websocket',collectSocket);
+    const catalogResponse=native.waitForResponse(r=>r.url().includes('/v1/public/market/catalog')&&r.status()===200,{timeout:30000});
+    await native.goto(ui+'terminal',{waitUntil:'domcontentloaded'});
+    const catalog=await (await catalogResponse).json();
+    assert.deepEqual(catalog.instruments.map(x=>x.symbol).sort(),['BTCUSD','EURUSD']);
+    assert(catalog.instruments.every(x=>x.executionEnabled===false&&!x.providerSymbol&&!x.providerMappings),'public catalog excludes execution metadata');
+    const guest=native.locator('[data-acg-guest-workspace="true"]');
+    await guest.locator('[data-acg-chart-history-ready="true"]').waitFor({timeout:40000});
+    await guest.getByRole('button',{name:'Select market'}).click();
+    await guest.getByRole('group',{name:'Select instrument'}).locator('button[aria-pressed]').filter({hasText:/BTCUSD|BTC\/USD|Bitcoin/}).click();
+    const historyResponse=native.waitForResponse(r=>{const u=new URL(r.url());return u.pathname==='/v1/public/market/candles'&&u.searchParams.get('symbol')==='BTCUSD'&&u.searchParams.get('timeframe')==='1h'&&r.status()===200;},{timeout:40000});
+    await guest.getByRole('button',{name:'1H',exact:true}).click();
+    const history=await (await historyResponse).json();
+    assert(history.candles.length>=20&&history.candles.every(c=>c.synthetic!==true&&Number(c.open)>0&&Number(c.close)>0),'real MT5 history is nonempty and contains no synthetic candles');
+    const authoritative=await nativeContext.request.get(api+'/v1/market/candles?symbol=BTCUSD&timeframe=1h&limit=100');
+    assert.equal(authoritative.status(),200);
+    const byTime=new Map((await authoritative.json()).candles.filter(c=>c.complete&&c.provider==='mt5'&&!c.synthetic).map(c=>[c.openTimeMs,c]));
+    const comparable=history.candles.filter(c=>c.complete&&byTime.has(c.openTimeMs));
+    assert(comparable.length>=10,'public history must overlap authoritative closed MT5 candles');
+    for(const c of comparable){const a=byTime.get(c.openTimeMs);for(const field of ['open','high','low','close'])assert.equal(Number(c[field]),Number(a[field]),'public history differs from MT5 for '+field);}
+    await native.waitForFunction(()=>document.querySelector('[data-acg-public-market-status]')?.textContent==='Live',null,{timeout:60000});
+    const oldQuote=await guest.locator('[data-acg-public-quote="BTCUSD"]').textContent();
+    await native.waitForFunction(previous=>document.querySelector('[data-acg-public-quote="BTCUSD"]')?.textContent!==previous,oldQuote,{timeout:60000});
+    await guest.getByRole('button',{name:'Line chart'}).click();
+    await guest.locator('[data-acg-chart-series="BTCUSD:H1:line"][data-acg-chart-history-ready="true"]').waitFor({timeout:40000});
+    assert.equal(await guest.locator('[data-v4-markets-panel]').count(),1,'same premium desktop markets panel');
+    assert.equal(publicRequests.filter(r=>r.path.startsWith('/v1/trading/')||r.path.startsWith('/v1/market/')||r.authorization).length,0,'guest makes no private trading or market calls');
+    assert.equal(publicSockets.filter(p=>p==='/v1/ws').length,0,'guest never opens trading WebSocket');
+    assert(publicRequests.some(r=>r.path==='/v1/public/market/stream'&&r.method==='GET'),'public SSE opened');
+    const denied=await nativeContext.request.post(api+'/v1/public/market/quote/refresh',{data:{symbol:'BTCUSD'}});
+    assert.equal(denied.status(),404,'public feed rejects write/refresh commands');
+    record('real public MT5 candles and changing streamed prices without account access');
+    await native.screenshot({path:path.join(path.dirname(process.env.PR72_E2E_REPORT),'public-desktop-before-login.png')});
+    native.off('request',collectRequest);native.off('websocket',collectSocket);
+    await guest.locator('[data-acg-gated="account"]').click();
+    await native.getByLabel('Tenant ID / identifier',{exact:true}).fill('acg-pr72-ci');
+    await native.getByRole('textbox',{name:'Username / Trading Account ID'}).fill(privateData.nativeLogin);
+  }else{
+    await native.goto(ui+'?acg_login=1');
+    await native.getByRole('textbox',{name:'Trading Account ID'}).fill(privateData.nativeLogin);
+  }
   await native.getByLabel('Password',{exact:true}).fill(privateData.nativePassword);
   const nativeAuth = native.waitForResponse(response=>response.url().endsWith('/v1/auth/login')&&response.request().method()==='POST');
   await native.getByRole('button',{name:'Sign in'}).click();
   assert.equal((await nativeAuth).status(),200,'native session must pass actual HTTP login');
   await native.getByRole('button',{name:'Switch trading account'}).waitFor({timeout:40000});
+  if(publicAcceptance){
+    assert.equal(new URL(native.url()).pathname,'/terminal');
+    assert.equal(await native.locator('[data-acg-guest-workspace]').count(),0);
+    await native.locator('[data-acg-chart-series="BTCUSD:H1:line"][data-acg-chart-history-ready="true"]').first().waitFor({timeout:40000});
+    assert.equal(await native.locator('[data-v4-timeframe="1H"]').getAttribute('aria-pressed'),'true');
+    await native.screenshot({path:path.join(path.dirname(process.env.PR72_E2E_REPORT),'public-desktop-after-login.png')});
+    record('authenticated chart handoff preserves public instrument timeframe and chart type');
+  }
   record('native login via actual application form');
   report.authPaths.push('native UI');
   // Browser reload must bootstrap via actual refresh cookie, not storageState.

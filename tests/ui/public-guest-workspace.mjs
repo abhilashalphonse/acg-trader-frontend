@@ -4,7 +4,12 @@ import {spawn} from 'node:child_process';
 import {setTimeout as delay} from 'node:timers/promises';
 import {mkdir} from 'node:fs/promises';
 import {chromium} from 'playwright';
+import {createServer} from 'node:http';
+import {createPublicMarketFixture} from './public-market-fixture.mjs';
 const origin='http://127.0.0.1:5197';
+const fixture=createPublicMarketFixture(origin);
+const api=createServer((req,res)=>{if(fixture.serve(req,res))return;res.writeHead(req.method==='OPTIONS'?204:401,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true','Access-Control-Allow-Headers':'x-acg-refresh, authorization, content-type','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json'});res.end('{}');});
+await new Promise(resolve=>api.listen(65534,'127.0.0.1',resolve));
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','--host','127.0.0.1','--port','5197','--strictPort'],{
  env:{...process.env,VITE_ACG_EXECUTION_V4_ENABLED:'true',VITE_ACG_TRADER_API_BASE:'http://127.0.0.1:65534',
  VITE_ACG_TRADER_WS_URL:'ws://127.0.0.1:65534'},stdio:'ignore'});
@@ -42,19 +47,24 @@ try{
     const guest=page.locator('[data-acg-guest-workspace="true"]');
     await guest.waitFor({state:'visible',timeout:25000});
     assert.equal(await page.locator('input[type=password]').count(),0);
-    assert.equal(await guest.getByText('SAMPLE CHART DATA').count(),1);
+    assert.equal(await guest.getByText('SAMPLE CHART DATA').count(),0);
     await guest.locator('canvas').first().waitFor({state:'visible',timeout:25000});
+    await guest.locator('[data-acg-chart-history-ready="true"]').waitFor({state:'visible',timeout:25000});
+    if(width===1440){await guest.locator('[data-v4-markets-panel]').waitFor({state:'visible'});assert.equal(await guest.locator('[data-market-symbol="EURUSD"]').count(),1,'Guest uses the same V4 desktop markets panel');}
     await guest.getByRole('button',{name:'Select market'}).click();
-    await guest.getByRole('group',{name:'Select sample instrument'}).getByRole('button',{name:/Gold/}).click();
+    await guest.getByRole('group',{name:'Select instrument'}).getByRole('button',{name:/Gold/}).click();
     await page.waitForFunction(()=>document.title.includes('XAUUSD'));
-    await guest.getByRole('button',{name:'1h',exact:true}).click();
-    assert.equal(await guest.getByRole('button',{name:'1h',exact:true}).getAttribute('aria-pressed'),'true');
+    await guest.getByRole('button',{name:'1H',exact:true}).click();
+    assert.equal(await guest.getByRole('button',{name:'1H',exact:true}).getAttribute('aria-pressed'),'true');
     await guest.getByRole('button',{name:/Indicators/}).click();
     const library=guest.getByRole('complementary',{name:'Indicators'});
     await library.waitFor({state:'visible'});
     await library.getByRole('button',{name:'Add Relative Strength Index'}).click();
-    assert.match(await library.locator('.acg-tool-count').textContent(),/2 on chart/);
+    assert.match(await library.locator('.acg-tool-count').textContent(),/1 on chart/);
+    await guest.getByRole('button',{name:'Close indicators'}).click();
+    await guest.locator('[data-acg-chart-history-ready="true"]').waitFor({state:'visible',timeout:25000});
     if(width===1440){
+      await guest.getByRole('button',{name:'Watchlist',exact:true}).click();
       // Exercise the actual V6 drawing rail and persisted guest namespace.
       const layer=guest.locator('.acg-guest-chart svg.touch-none').first();
       await layer.waitFor({state:'visible'});
@@ -66,11 +76,11 @@ try{
       await page.mouse.move(box.x+350,box.y+220,{steps:12});
       await page.mouse.up();
       await page.waitForFunction(()=>{
-        try{return JSON.parse(localStorage.getItem('acg-trader-drawings-v3:GUEST_XAUUSD')||'[]').length>0}
+        try{return JSON.parse(localStorage.getItem('acg-trader-drawings-v3:PUBLIC_XAUUSD')||'[]').length>0}
         catch{return false}
       },null,{timeout:15000});
       const isolatedDrawing=await page.evaluate(()=>({
-        guest:JSON.parse(localStorage.getItem('acg-trader-drawings-v3:GUEST_XAUUSD')||'[]').length,
+        guest:JSON.parse(localStorage.getItem('acg-trader-drawings-v3:PUBLIC_XAUUSD')||'[]').length,
         authenticated:localStorage.getItem('acg-trader-drawings-v3:XAUUSD'),
       }));
       assert.ok(isolatedDrawing.guest>0,'Guest created a real drawing');
@@ -80,18 +90,22 @@ try{
     assert.deepEqual(errors,[],'No chart React errors');
     assert.deepEqual(unauthorizedCalls,[],'No privileged market/order requests');
     assert.deepEqual(ws,[],'No trading websocket');
-    assert.equal(await guest.locator('[data-acg-gated="demo"]').getAttribute('href'),'/?acg_auth=signup');
-    assert.equal(await guest.locator('[data-acg-gated="account"]').getAttribute('href'),'/terminal?acg_connect_prop=1');
+    assert.equal(await guest.locator('[data-acg-gated="demo"]').getAttribute('href'),'/signup');
+    assert.equal(await guest.locator('[data-acg-gated="account"]').getAttribute('href'),'/login/broker');
   }finally{await page.close();}
  }
  const secure=await browser.newPage();
  try{
   await secure.goto(origin+'/terminal?acg_login=1',{waitUntil:'domcontentloaded'});
   await secure.getByRole('button',{name:'Sign in',exact:true}).waitFor({timeout:25000});
+  assert.equal(new URL(secure.url()).pathname,'/login/funded');
   assert.equal(await secure.locator('[data-acg-guest-workspace]').count(),0);
   await secure.goto(origin+'/terminal?acg_connect_prop=1',{waitUntil:'domcontentloaded'});
   await secure.getByText('Tenant ID / identifier').waitFor({timeout:25000});
+  assert.equal(new URL(secure.url()).pathname,'/login/broker');
   assert.equal(await secure.locator('[data-acg-guest-workspace]').count(),0);
  }finally{await secure.close();}
+ assert.deepEqual(fixture.violations,[]);
+ assert.ok(fixture.sentUpdates>0);
  console.log('PUBLIC_GUEST_ACCEPTANCE_PASS');
-}finally{await browser?.close();server.kill('SIGTERM');}
+}finally{await browser?.close();server.kill('SIGTERM');api.closeAllConnections();api.close();}

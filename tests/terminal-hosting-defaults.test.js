@@ -29,7 +29,8 @@ test('new domain starts on 30m and does not preinstall Volume', () => {
   assert.match(source,/const legacyDefault = stored.timeframe === '1m'/,
     'only old automatically saved default timeframes are migrated');
   assert.match(source,/return ALLOWED_TIMEFRAMES\.has\(normalized\) \? normalized : '30m';/);
-  assert.match(source,/useState\(prefsRef\.current\.timeframe \|\| '30m'\)/);
+  assert.match(source,/\[publicChartHandoff\?\.timeframe\]\|\|prefsRef\.current\.timeframe\|\|'30m'/);
+  assert.match(source,/M30:'30m'/);
   assert.match(source,/const ALLOWED_TIMEFRAMES = new Set\(\['1m'.*'30m'/);
   assert.match(source,/if \(Array\.isArray\(stored\)\) return stored;/);
 });

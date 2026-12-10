@@ -15,6 +15,7 @@ import { riskCriticalMarketSymbols } from './utils/marketSubscriptions.js';
 import { conversionQuoteSymbolsForInstrument } from './utils/verifiedFxConversion.js';
 import { isV4DefaultEnabled } from './utils/chartOrderPresentation.js';
 import { isMobileV4Enabled } from './utils/mobileV4Presentation.js';
+import {consumePublicChartContext} from './public/guestMarkets.js';
 
 const TradingTerminalV2 = lazy(() => import('./pages/TradingTerminalV2.jsx'));
 const MobileTraderShell = lazy(() => import('./pages/MobileTraderShell.jsx'));
@@ -107,7 +108,8 @@ export default function App() {
   const staffAiPreview=auth.accessReady&&staffPreview?.sessionId===pilotSessionId&&staffPreview?.accountId===pilotAccountId&&staffPreview?.token===auth.accessToken;
   const { instruments, loading: instrumentsLoading, error: instrumentsError } = useInstrumentCatalog();
   const watchlists = useWatchlists(instruments);
-  const [activeSymbol, setActiveSymbol] = useState(null);
+  const [publicHandoff] = useState(()=>auth.authenticated?consumePublicChartContext():null);
+  const [activeSymbol, setActiveSymbol] = useState(publicHandoff?.symbol||null);
   const [viewportQuoteSymbols, setViewportQuoteSymbols] = useState([]);
 
   useEffect(() => {
@@ -255,6 +257,7 @@ export default function App() {
     activeSymbol: market?.symbol || activeSymbol,
     onSelectSymbol: setActiveSymbol,
     watchlists,
+    publicChartHandoff:publicHandoff,
     onViewportQuoteSymbolsChange: handleViewportQuoteSymbols,
   };
 

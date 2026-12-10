@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
 <meta name="theme-color" content="#08090b"/>
+<link rel="canonical" href="https://acgtrader.com/"/>
 <meta name="description" content="ACG Trader is a chart-first trading platform for market analysis, risk-based order planning and simulated trading through authorized accounts."/>
 <meta name="referrer" content="no-referrer"/>
 <link rel="icon" type="image/png" href="/acg-logo.png"/>
@@ -11,7 +12,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="ACG Trader" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-<link rel="apple-touch-icon" href="/acg-logo.png?v=2" />
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/acg-180.png" />
 <title>ACG Trader | Chart-first trading platform</title>
 <style>
 :root{color-scheme:dark;--bg:#08090b;--panel:#101114;--panel2:#141519;--line:#292b30;--ink:#f0f1f2;--sub:#b0b4bb;--muted:#81858d;--blue:#195be1;--red:#c23f52;--max:1240px}
@@ -402,8 +403,9 @@ html{scroll-padding-top:80px}
   <nav class="desktop-nav" aria-label="Main navigation">
    <a href="#platform">Platform</a><a href="#market-intro">Markets</a><a href="/contact.html">Support</a>
   </nav>
-  <div class="header-actions"><a class="btn-text" href="/?acg_auth=signin">Log in</a><a class="btn btn-white" href="/terminal">Explore Markets <span class="arrow" aria-hidden="true">↗</span></a></div>
-  <details class="mobile-nav"><summary aria-label="Open navigation"><span class="menu-lines" aria-hidden="true"><i></i><i></i></span> Menu</summary><nav class="mobile-dropdown" aria-label="Mobile navigation"><a href="#platform">Platform</a><a href="#market-intro">Markets</a><a href="/contact.html">Support</a><a href="/?acg_auth=signin">Log in</a><a class="mobile-signin" href="/terminal">Explore Markets ↗</a><a href="/terminal?acg_connect_prop=1">Connect authorized account</a></nav></details>
+  <div class="header-actions"><a class="btn-text" href="/login">Log in</a><a class="btn btn-white" href="/terminal">Explore Markets <span class="arrow" aria-hidden="true">↗</span></a></div>
+  <a class="mobile-quick-login" href="/login">Log in</a>
+  <details class="mobile-nav"><summary aria-label="Open navigation"><span class="menu-lines" aria-hidden="true"><i></i><i></i></span> Menu</summary><nav class="mobile-dropdown" aria-label="Mobile navigation"><a href="#platform">Platform</a><a href="#market-intro">Markets</a><a href="/contact.html">Support</a><a href="/login">Log in</a><a class="mobile-signin" href="/terminal">Explore Markets ↗</a><a href="/signup">Create account</a><a href="/login/funded">ACG Funded sign in</a><a href="/login/broker">Connect authorized account</a></nav></details>
  </div>
 </header>
 <main id="main">
@@ -420,9 +422,10 @@ html{scroll-padding-top:80px}
    <h1 id="acg-hero-heading">Advanced trading.</h1>
    <p class="acg-cinema-subhead">Chart-first execution. Risk-based order planning.</p>
    <div class="acg-cinema-actions">
-    <a class="acg-cinema-btn acg-cinema-primary" href="/?acg_auth=signup">Start Trading <span aria-hidden="true">↗</span></a>
-    <a class="acg-cinema-btn acg-cinema-secondary" href="/contact.html?topic=enterprise">For Enterprise <span aria-hidden="true">↗</span></a>
+    <a class="acg-cinema-btn acg-cinema-primary" href="/terminal">Explore Markets <span aria-hidden="true">↗</span></a>
+    <a class="acg-cinema-btn acg-cinema-secondary" href="/signup">Start Trading <span aria-hidden="true">↗</span></a>
    </div>
+   <a class="acg-cinema-enterprise" href="/contact.html?topic=enterprise">For Enterprise <span aria-hidden="true">↗</span></a>
    <p class="acg-cinema-disclosure">Simulated trading for authorized accounts. ACG Trader is not a broker and does not accept trading deposits. Costs depend on account terms.</p>
   </div>
  </div>
@@ -433,7 +436,7 @@ html{scroll-padding-top:80px}
   <h2 id="market-intro-title">Stocks, Forex and Crypto.</h2>
   <p class="market-intro-description">From global currencies to gold and Bitcoin, explore the markets that move the world. Analyze price action, plan trades, and manage your positions—all from one powerful trading workspace.</p>
   <p class="market-intro-risk">Simulated trading only. Instrument availability varies by account. Trading involves risk.</p>
-  <a class="market-intro-cta" href="/?acg_auth=signup" title="Create your personal ACG Trader demo account">See for yourself</a>
+  <a class="market-intro-cta" href="/terminal" title="Explore the ACG Trader chart workspace">See for yourself</a>
   <div class="market-intro-media">
   <div class="market-film" data-film-reveal>
    <video id="acg-three-markets-film" class="film-video" muted autoplay loop playsinline preload="metadata" aria-label="Illustrative ACG-branded Bitcoin prism swirl; not a list of available tradable assets">
@@ -480,7 +483,7 @@ html{scroll-padding-top:80px}
   <div class="terminal-story-copy">
    <h2 id="terminal-heading">Your entire trading workspace. One screen.</h2>
    <p>Analyze markets, plan orders and manage positions directly from the chart. Everything you need for a focused trading workflow.</p>
-   <a class="terminal-story-cta" href="/?acg_auth=signup">Explore the terminal <span aria-hidden="true">↗</span></a>
+   <a class="terminal-story-cta" href="/terminal">Explore the terminal <span aria-hidden="true">↗</span></a>
   </div>
   <figure class="terminal-story-figure" data-film-reveal>
    <div class="terminal-story-frame">
@@ -497,7 +500,8 @@ html{scroll-padding-top:80px}
   <div class="mobile-story-copy">
    <h2 id="mobile-story-heading">Your trading desk.<br/>In your pocket.</h2>
    <p>Follow the markets, analyze charts, plan orders and manage positions from a streamlined mobile trading workspace.</p>
-   <a class="mobile-story-cta" href="/?acg_auth=signup">Explore mobile trading <span aria-hidden="true">↗</span></a>
+   <a class="mobile-story-cta" href="/terminal">Explore mobile trading <span aria-hidden="true">↗</span></a>
+    <p class="acg-mobile-install">On iPhone, open the terminal in Safari, tap Share, then Add to Home Screen.</p>
    <p class="mobile-story-note">Illustrative mobile interface. Trading features and access depend on your account and device.</p>
   </div>
   <figure class="mobile-story-visual">
@@ -540,8 +544,8 @@ html{scroll-padding-top:80px}
 </section>
  <section class="section access" id="access"><div class="shell">
   <div class="section-head"><div><h2>Know your account.<br/>Know your platform.</h2></div><p>ACG Trader is trading technology. Your account issuer determines your credentials and eligibility to use the platform.</p></div>
-  <div class="access-grid"><article class="access-card"><h3>ACG Funded users</h3><p>Sign in with the trading-account ID and password issued for your ACG Funded account. These are not your email, Google or banking credentials.</p><a class="btn btn-white" href="/terminal?acg_login=1">ACG Funded sign in <span class="arrow" aria-hidden="true">↗</span></a></article>
-  <article class="access-card"><h3>Connect an issued account</h3><p>Use the provider/tenant identifier and trading-account credentials supplied by an organization explicitly integrated with ACG Trader.</p><a class="btn btn-dark" href="/terminal?acg_connect_prop=1">Connect authorized account <span class="arrow" aria-hidden="true">↗</span></a></article></div>
+  <div class="access-grid"><article class="access-card"><h3>ACG Funded users</h3><p>Sign in with the trading-account ID and password issued for your ACG Funded account. These are not your email, Google or banking credentials.</p><a class="btn btn-white" href="/login/funded">ACG Funded sign in <span class="arrow" aria-hidden="true">↗</span></a></article>
+  <article class="access-card"><h3>Connect an issued account</h3><p>Use the provider/tenant identifier and trading-account credentials supplied by an organization explicitly integrated with ACG Trader.</p><a class="btn btn-dark" href="/login/broker">Connect authorized account <span class="arrow" aria-hidden="true">↗</span></a></article></div>
   <p class="access-note">Never enter unrelated passwords on a trading-account screen. If you did not receive credentials from an authorized issuer, do not attempt account connection. <a href="/account-security.html">How account access works</a>.</p>
  </div></section>
  <section class="acg-faq" id="acg-faq" aria-labelledby="acg-faq-heading">
@@ -620,6 +624,6 @@ html{scroll-padding-top:80px}
   </div>
  </div>
 </footer>
-<script src="/acg-landing-motion.js?v=20261121-mobile-recovery1" defer></script>
+<script src="/acg-landing-motion.js?v=20261210-clean-routes" defer></script>
 </body>
 </html>

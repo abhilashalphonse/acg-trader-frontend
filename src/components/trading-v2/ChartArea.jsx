@@ -1461,6 +1461,7 @@ export default function ChartArea({
   onPositionProtectionDraftChange = () => {},
   indicators = [],
   guestCandles = null,
+  publicAccess = false,
   drawingStorageSymbol = null,
   positions = [],
   pendingOrders = [],
@@ -1742,6 +1743,7 @@ export default function ChartArea({
           positions={positions}
           indicators={indicators}
           guestCandles={guestCandles}
+          publicAccess={publicAccess}
           onCoordinateApi={setCoordinateApi}
           showBidAskLines={desktopEnhanced && !compactContext}
           showMobileQuoteMarkers={mobileReference}

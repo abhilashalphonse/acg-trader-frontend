@@ -2,15 +2,14 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import './StandaloneAuthPage.css';
 import './StandaloneAuthPage.editorial.css';
+import { AUTH_PATHS, authModeForPath, navigateEntry } from '../landing/landing-routing.js';
 import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import { SupabaseBrowserAuth, supabaseOnboardingEnabled } from '../auth/supabase-browser.js';
 
 const isStrongEnough = password => typeof password === 'string' && password.length >= 12 && password.length <= 128;
 
 function authMode() {
-  if (window.location.pathname === '/auth/callback') return 'callback';
-  const value = new URLSearchParams(window.location.search).get('acg_auth');
-  return ['signin', 'signup', 'recover'].includes(value) ? value : 'signin';
+  return authModeForPath(window.location.pathname, window.location.search);
 }
 
 function ScreenCard({ children }) {
@@ -33,6 +32,7 @@ function Input({ label, type = 'text', value, onChange, autoComplete, required =
       <input id={id} className="acg-auth-input" required={required}
         type={isPassword && visible ? 'text' : type} value={value}
         placeholder={placeholder} autoComplete={autoComplete} minLength={minLength}
+        autoCapitalize="none" autoCorrect="off" spellCheck={false}
         onChange={event => onChange(event.target.value)}/>
       {isPassword && <button className="acg-auth-visibility" type="button"
         onClick={() => setVisible(current => !current)}
@@ -57,12 +57,15 @@ export default function StandaloneAuthPage() {
 
   const go = next => {
     setMode(next); setError(''); setPassword(''); setConfirmation('');
-    const url = new URL(window.location.href);
-    url.pathname = '/'; url.search = '';
-    url.searchParams.set('acg_auth', next);
-    url.searchParams.set('acg_onboarding_audit', '1');
-    window.history.pushState({}, '', url.pathname + url.search);
+    window.history.pushState({}, '', AUTH_PATHS[next]);
   };
+
+  // Keep the browser back/forward controls aligned with the visible form.
+  useEffect(() => {
+    const onPop = () => { setMode(authMode()); setError(''); setPassword(''); setConfirmation(''); };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   // The backend selects the ACG Trader-owned demo namespace. No tenant
   // IDs, partner grants, balances or platform calculations are passed here.
@@ -71,7 +74,7 @@ export default function StandaloneAuthPage() {
     if (!token) { go('signin'); return; }
     try {
       await auth.loginPersonalDemo(token);
-      window.location.assign('/terminal');
+      navigateEntry('/terminal');
     } catch (nextError) {
       if (['PERSONAL_DEMO_LEDGER_UNAVAILABLE', 'PERSONAL_DEMO_UNAVAILABLE',
         'IDENTITY_CONFIRMATION_UNAVAILABLE', 'NETWORK_ERROR',
@@ -156,7 +159,7 @@ export default function StandaloneAuthPage() {
         <img src="/acg-trader-wordmark.png" alt="ACG Trader" width="388" height="67"/>
       </a>
       <nav className="acg-auth-links" aria-label="Authentication navigation">
-        <a href="/" className="acg-auth-link-muted">Back to website <ArrowUpRight size={16} aria-hidden="true"/></a>
+        <a href="/terminal" className="acg-auth-link-muted acg-auth-chart-link">Back to charts <ArrowUpRight size={16} aria-hidden="true"/></a>
       </nav>
     </header>
     <div className="acg-auth-layout">
@@ -172,7 +175,7 @@ export default function StandaloneAuthPage() {
           <p>Standalone email and Google registration are not enabled in this build.
             You can still sign in with an issued trading account.</p>
           <div className="acg-auth-status-actions">
-            <a href="/terminal?acg_login=1" className="acg-auth-button">Open existing login <ArrowUpRight size={16}/></a>
+            <a href="/login/funded" className="acg-auth-button">Open existing login <ArrowUpRight size={16}/></a>
           </div>
         </div> : <>
           {['signin','signup','recover','reset'].includes(mode) && <>
@@ -259,6 +262,11 @@ export default function StandaloneAuthPage() {
             </div>
           </div>}
         </>}
+        <nav className="acg-auth-alternatives" aria-label="Other ways to access ACG Trader">
+          <a href="/login/funded">ACG Funded sign in <ArrowUpRight size={13} aria-hidden="true"/></a>
+          <a href="/login/broker">Connect broker / prop account <ArrowUpRight size={13} aria-hidden="true"/></a>
+          <a href="/terminal">Continue as guest <ArrowRight size={13} aria-hidden="true"/></a>
+        </nav>
         {enabled && <div className="acg-auth-security">
           <p className="acg-auth-workspace-line">One account. Your entire workspace.</p>
           <p>Google sign-in redirects to Google. Never enter your Google password here.{' '}
