@@ -7,6 +7,11 @@
 <meta name="description" content="ACG Trader is a chart-first trading platform for market analysis, risk-based order planning and simulated trading through authorized accounts."/>
 <meta name="referrer" content="no-referrer"/>
 <link rel="icon" type="image/png" href="/acg-logo.png"/>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ACG Trader" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<link rel="apple-touch-icon" href="/acg-logo.png?v=2" />
 <title>ACG Trader | Chart-first trading platform</title>
 <style>
 :root{color-scheme:dark;--bg:#08090b;--panel:#101114;--panel2:#141519;--line:#292b30;--ink:#f0f1f2;--sub:#b0b4bb;--muted:#81858d;--blue:#195be1;--red:#c23f52;--max:1240px}
@@ -397,8 +402,8 @@ html{scroll-padding-top:80px}
   <nav class="desktop-nav" aria-label="Main navigation">
    <a href="#platform">Platform</a><a href="#market-intro">Markets</a><a href="/contact.html">Support</a>
   </nav>
-  <div class="header-actions"><a class="btn-text" href="/?acg_auth=signin">Log in</a><a class="btn btn-white" href="/?acg_auth=signup">Start Trading <span class="arrow" aria-hidden="true">↗</span></a></div>
-  <details class="mobile-nav"><summary aria-label="Open navigation"><span class="menu-lines" aria-hidden="true"><i></i><i></i></span> Menu</summary><nav class="mobile-dropdown" aria-label="Mobile navigation"><a href="#platform">Platform</a><a href="#market-intro">Markets</a><a href="/contact.html">Support</a><a href="/?acg_auth=signin">Log in</a><a class="mobile-signin" href="/?acg_auth=signup">Start Trading ↗</a><a href="/terminal?acg_connect_prop=1">Connect authorized account</a></nav></details>
+  <div class="header-actions"><a class="btn-text" href="/?acg_auth=signin">Log in</a><a class="btn btn-white" href="/terminal">Explore Markets <span class="arrow" aria-hidden="true">↗</span></a></div>
+  <details class="mobile-nav"><summary aria-label="Open navigation"><span class="menu-lines" aria-hidden="true"><i></i><i></i></span> Menu</summary><nav class="mobile-dropdown" aria-label="Mobile navigation"><a href="#platform">Platform</a><a href="#market-intro">Markets</a><a href="/contact.html">Support</a><a href="/?acg_auth=signin">Log in</a><a class="mobile-signin" href="/terminal">Explore Markets ↗</a><a href="/terminal?acg_connect_prop=1">Connect authorized account</a></nav></details>
  </div>
 </header>
 <main id="main">

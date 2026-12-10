@@ -1,0 +1,3 @@
+# ACG Trader iOS web app
+
+Open the ACG Trader site in Safari, tap Share → Add to Home Screen, and enable Open as Web App when available. The manifest launches `/terminal` in standalone mode. Existing login, personal signup, and authorized broker/prop connection routes remain protected. Guest charts are interactive synthetic sample data only; public real market data requires verified redistribution rights and a separately accepted read-only feed. No service worker or offline price caching is introduced. Test install, cold launch, sign-in, session restoration and foreground quote recovery on a physical iPhone before production acceptance.

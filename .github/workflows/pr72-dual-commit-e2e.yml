@@ -9,6 +9,11 @@ on:
         description: 'Optional backend PR number; otherwise backend main'
         type: string
         default: ''
+      provider:
+        description: 'Acceptance provider (private MT5, hosted MT5 or Twelve Data)'
+        type: choice
+        options: [mt5-private, mt5, twelve-data]
+        default: mt5-private
 
 permissions:
   contents: read
@@ -18,4 +23,5 @@ jobs:
     uses: ./.github/workflows/pr72-dual-commit-e2e-impl.yml
     with:
       peer_pr: ${{ inputs.peer_pr || '' }}
+      provider: ${{ inputs.provider || '' }}
     secrets: inherit
