@@ -17,6 +17,8 @@ on:
       - 'src/main.jsx'
       - 'src/public/**'
       - 'src/components/PublicTerminalGate.jsx'
+      - 'src/components/trading-v2/ChartInstrumentHeader.jsx'
+      - 'src/landing/landing-routing.js'
       - 'src/components/public/**'
       - 'src/components/TradingChart.jsx'
       - 'src/components/trading-v2/ChartArea.jsx'

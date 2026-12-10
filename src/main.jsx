@@ -9,22 +9,21 @@ import { AuthProvider } from './auth/AuthProvider.jsx';
 import { TradingProvider } from './store/TradingProvider.jsx';
 import './index.css';
 import './styles/acg-pure-black.css';
-import { canonicalLegacyEntry, shouldOpenLandingPreview, shouldOpenPublicHome, shouldOpenStandaloneAuth } from './landing/landing-routing.js';
+import { canonicalLegacyEntry, resolveEntrySurface } from './landing/landing-routing.js';
 
 const legacyEntry = canonicalLegacyEntry(window.location.pathname, window.location.search, window.location.hash);
 if (legacyEntry) window.history.replaceState(window.history.state, '', legacyEntry);
+const entry = resolveEntrySurface(window.location.pathname, window.location.search);
 if (import.meta.env.VITE_ACG_PUBLIC_DOCK_PREVIEW === 'true') {
   window.location.replace('/v4-dock-preview.html');
-} else if (shouldOpenLandingPreview(window.location.search)) {
+} else if (entry === 'landing') {
   window.location.replace('/acg-landing-v6.html' + window.location.search + window.location.hash);
- } else if (shouldOpenStandaloneAuth(window.location.pathname, window.location.search)) {
+} else if (entry === 'personal-auth') {
   createRoot(document.getElementById('root')).render(
     <AppErrorBoundary>
       <AuthProvider><StandaloneAuthPage /></AuthProvider>
     </AppErrorBoundary>,
   );
-} else if (shouldOpenPublicHome(window.location.pathname, window.location.search)) {
-  window.location.replace('/acg-landing-v6.html' + window.location.search + window.location.hash);
 } else {
   createRoot(document.getElementById('root')).render(
     <AppErrorBoundary>

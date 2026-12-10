@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shouldOpenLandingPreview, shouldOpenStandaloneAuth, shouldOpenPublicHome, canonicalLegacyEntry, authModeForPath } from '../src/landing/landing-routing.js';
+import { shouldOpenLandingPreview, shouldOpenStandaloneAuth, shouldOpenPublicHome, canonicalLegacyEntry, authModeForPath, resolveEntrySurface, isBrokerLogin, isNativeAccountLogin } from '../src/landing/landing-routing.js';
 
 test('approved landing preview is opt-in and never intercepts federation or terminal audits', () => {
   assert.equal(shouldOpenLandingPreview(''), false);
@@ -251,7 +251,10 @@ test('landing uses the complete ACG Trader italic wordmark from the supplied app
 
 test('Connect Prop remains an opt-in tenant-native login with no changed default login', () => {
   const gate = readFileSync(new URL('../src/components/SessionGate.jsx', import.meta.url), 'utf8');
-  assert.match(gate, /acg_connect_prop/);
+  assert.match(gate, /isBrokerLogin/);
+  assert.equal(isBrokerLogin('/terminal','?acg_connect_prop=1'),true);
+  assert.equal(isBrokerLogin('/login/broker',''),true);
+  assert.equal(isBrokerLogin('/login/funded',''),false);
   assert.match(gate, /VITE_ACG_TRADER_TENANT \|\| 'acg-funded'/);
   assert.match(gate, /auth\.login\(\{ tenant, login, password: form\.password \}\)/);
   assert.match(gate, /connectProp \? form\.tenant\.trim\(\) : configuredTenant/);
@@ -299,8 +302,10 @@ test('public marketing keeps tenant-native and federation entry with no Supabase
   const signup = readFileSync(new URL('../src/components/StandaloneAuthPage.jsx', import.meta.url), 'utf8');
   assert.match(html, /href="\/login\/broker"/);
   assert.match(html, /href="\/login\/funded"/);
-  assert.match(router, /shouldOpenPublicHome/);
-  assert.match(router, /shouldOpenStandaloneAuth/);
+  assert.match(router, /resolveEntrySurface/);
+  assert.equal(resolveEntrySurface('/',''),'landing');
+  assert.equal(resolveEntrySurface('/login',''),'personal-auth');
+  assert.equal(resolveEntrySurface('/terminal',''),'terminal');
   assert.match(auth, /exchangeFederationTicket/);
   assert.match(auth, /ACTIVE_TERMINAL_MARKER/);
   assert.match(signup, /window\.location\.assign\('\/terminal'\)/);
@@ -341,4 +346,14 @@ test('canonical public URLs preserve older explicit account links and protected 
  assert.equal(canonicalLegacyEntry('/','?ticket=opaque&acg_login=1'),null);
  assert.equal(canonicalLegacyEntry('/terminal','?acg_login=1&acg_v4_audit=0'),null);
  assert.equal(canonicalLegacyEntry('/auth/callback','?code=opaque'),null);
+});
+
+test('central entry policy keeps callback, federation and native account gates distinct',()=>{
+ for(const path of ['/login','/signup','/forgot-password','/auth/callback'])assert.equal(resolveEntrySurface(path,''),'personal-auth');
+ for(const path of ['/terminal','/login/funded','/login/broker'])assert.equal(resolveEntrySurface(path,''),'terminal');
+ assert.equal(resolveEntrySurface('/','?ticket=opaque&acg_auth=signin'),'terminal');
+ assert.equal(resolveEntrySurface('/','?acg_landing_audit=1'),'landing');
+ assert.equal(isNativeAccountLogin('/login/funded'),true);
+ assert.equal(isNativeAccountLogin('/login/broker'),true);
+ assert.equal(isNativeAccountLogin('/terminal'),false);
 });

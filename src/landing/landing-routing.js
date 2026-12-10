@@ -52,3 +52,25 @@ export function canonicalLegacyEntry(path='/',search='',hash='') {
   if(!target) return null;
   const query=p.toString();return target+(query?'?'+query:'')+hash;
 }
+
+// One route policy for the browser entry and both account gates. The public
+// sample surface is never selected for explicit login, ticket or audit routes.
+export function shouldUseGuestMarketWorkspace(pathname='/',search='') {
+  if(pathname!=='/terminal')return false;
+  const params=new URLSearchParams(search);
+  return !['ticket','acg_ticket','acg_login','acg_connect_prop','acg_terminal',
+    'acg_auth','acg_v4_audit','acg_mobile_audit','acg_onboarding_audit','acg_dock_audit','acg_landing_audit']
+    .some(key=>params.has(key));
+}
+export function isBrokerLogin(pathname='/',search='') {
+  return pathname==='/login/broker' || new URLSearchParams(search).get('acg_connect_prop')==='1';
+}
+export function isNativeAccountLogin(pathname='/') {
+  return pathname==='/login/funded' || pathname==='/login/broker';
+}
+export function resolveEntrySurface(pathname='/',search='') {
+  if(shouldOpenLandingPreview(search))return 'landing';
+  if(shouldOpenStandaloneAuth(pathname,search))return 'personal-auth';
+  if(shouldOpenPublicHome(pathname,search))return 'landing';
+  return 'terminal';
+}

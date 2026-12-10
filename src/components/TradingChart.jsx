@@ -1405,7 +1405,7 @@ export default function TradingChart({
         </>
       ) : lightCanvas ? (
         <>
-          <ChartInstrumentHeader instrument={instrument} symbol={symbol} timeframe={timeframe}
+          <ChartInstrumentHeader instrument={instrument} symbol={symbol} timeframe={timeframe} sampleOnly={Array.isArray(guestCandles)}
             light compact={compactContext} />
           {!compactContext && <div data-testid="chart-ohlc"
             className="mt-[5px] flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] leading-[15px] tabular-nums">
@@ -1432,7 +1432,7 @@ export default function TradingChart({
         </>
       ) : (
         <>
-          <ChartInstrumentHeader instrument={instrument} symbol={symbol} timeframe={timeframe}
+          <ChartInstrumentHeader instrument={instrument} symbol={symbol} timeframe={timeframe} sampleOnly={Array.isArray(guestCandles)}
             compact={compactContext} />
           {!compactContext && <div data-testid="chart-ohlc" className="mt-1 flex flex-wrap gap-x-2 whitespace-nowrap font-medium"
             style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}><span>O <b className={lightCanvas ? undefined : "text-[#aab9c8]"} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{format(ohlc?.open)}</b></span><span>H <b className={lightCanvas ? undefined : "text-[#aab9c8]"} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{format(ohlc?.high)}</b></span><span>L <b className={lightCanvas ? undefined : "text-[#aab9c8]"} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{format(ohlc?.low)}</b></span><span>C <b className={lightCanvas ? undefined : "text-[#aab9c8]"} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{format(ohlc?.close)}</b></span>{candleChange != null && <span className={`font-semibold ${lightCanvas ? "" : candleChangeTone}`} style={lightCanvas ? {color:canvasPalette.instrumentValue} : undefined}>{signed(candleChange, value => value.toFixed(decimals))}{candleChangePercent != null ? ` (${signed(candleChangePercent, value => value.toFixed(2))}%)` : ''}</span>}</div>}

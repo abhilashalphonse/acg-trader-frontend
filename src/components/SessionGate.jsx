@@ -3,6 +3,7 @@ import { ArrowUpRight, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import ACGStartupLoader from './ACGStartupLoader.jsx';
 import { approvedFundedUrl } from '../security/approvedAuthUrls.js';
+import {isBrokerLogin,isNativeAccountLogin} from '../landing/landing-routing.js';
 
 function presentAuthError(error) {
   if (!error) return '';
@@ -43,7 +44,7 @@ export default function SessionGate({ children }) {
   // The new marketing entry is isolated from the legacy ACG Funded gate.
   // The existing backend native auth endpoint resolves tenant by slug.
   const connectProp = typeof window !== 'undefined'
-    && (window.location.pathname === '/login/broker' || new URLSearchParams(window.location.search).get('acg_connect_prop') === '1');
+    && isBrokerLogin(window.location.pathname,window.location.search);
   const configuredTenant = String(import.meta.env.VITE_ACG_TRADER_TENANT || 'acg-funded').trim();
   const fundedUrl = approvedFundedUrl(import.meta.env.VITE_ACG_FUNDED_URL || 'https://acgfunded.com');
   const [form, setForm] = useState({ tenant: '', login: '', password: '' });
@@ -53,7 +54,7 @@ export default function SessionGate({ children }) {
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
-    if (auth.authenticated && ['/login/funded','/login/broker'].includes(window.location.pathname)) {
+    if (auth.authenticated && isNativeAccountLogin(window.location.pathname)) {
       window.history.replaceState(window.history.state, '', '/terminal');
     }
   }, [auth.authenticated]);

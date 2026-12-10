@@ -32,12 +32,5 @@ export function makeGuestCandles(symbol='EURUSD',timeframe='M30',count=220) {
       close,volume:100+Math.floor(Math.abs(Math.sin(seed*.29))*100)};
   });
 }
-export function shouldUseGuestMarketWorkspace(pathname='/',search='') {
-  if(pathname!=='/terminal')return false;
-  const params=new URLSearchParams(search);
-  for(const key of ['ticket','acg_ticket','acg_login','acg_connect_prop','acg_terminal',
-    'acg_auth','acg_v4_audit','acg_mobile_audit','acg_onboarding_audit','acg_dock_audit','acg_landing_audit']) {
-    if(params.has(key))return false;
-  }
-  return true;
-}
+// Backward-compatible export; route policy lives with the other entry routes.
+export {shouldUseGuestMarketWorkspace} from '../landing/landing-routing.js';

@@ -36,7 +36,7 @@ const timeframeLabel = value => ({
 }[String(value || '').toUpperCase()] || String(value || ''));
 
 export default function ChartInstrumentHeader({
-  instrument, symbol, timeframe, light = false, compact = false,
+  instrument, symbol, timeframe, light = false, compact = false, sampleOnly = false,
 }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -98,7 +98,9 @@ export default function ChartInstrumentHeader({
     <div data-testid="chart-symbol-row" data-acg-chart-instrument-header
       className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 leading-[18px]">
       <span className="inline-flex shrink-0 items-center" aria-hidden="true">
-        <InstrumentAvatar instrument={instrument || { symbol }} size={18} singleAsset/>
+        {sampleOnly ? <span data-acg-local-sample-icon className="inline-grid size-5 place-items-center rounded-full bg-[#24262b] text-[9px] font-semibold text-[#d9dce1]">
+          {symbol==='EURUSD'?'€':symbol==='XAUUSD'?'Au':symbol==='BTCUSD'?'₿':'·'}
+        </span> : <InstrumentAvatar instrument={instrument || { symbol }} size={18} singleAsset/>}
       </span>
       <span data-testid="chart-symbol" title={name}
         className={`min-w-0 max-w-[min(50vw,290px)] truncate text-[12px] font-semibold tracking-[-0.015em] ${text}`}>
@@ -107,7 +109,8 @@ export default function ChartInstrumentHeader({
       <span className={`shrink-0 text-[10px] ${muted}`}>·</span>
       <span data-testid="chart-timeframe" className={`shrink-0 text-[10px] font-medium ${muted}`}>{timeframeLabel(timeframe)}</span>
       <span className={`hidden shrink-0 text-[10px] font-medium sm:inline ${muted}`}>· ACG</span>
-      {!compact && <button ref={buttonRef} type="button"
+      {sampleOnly && !compact && <span className={`text-[9px] font-medium ${muted}`}>Sample</span>}
+      {!sampleOnly && !compact && <button ref={buttonRef} type="button"
         data-acg-chart-session-button
         aria-label={`Market session: ${statusLabel}`}
         aria-haspopup="dialog" aria-expanded={open}
@@ -120,7 +123,7 @@ export default function ChartInstrumentHeader({
         <ChevronDown size={10} aria-hidden="true"/>
       </button>}
     </div>
-    {open && typeof document !== 'undefined' && createPortal(
+    {!sampleOnly && open && typeof document !== 'undefined' && createPortal(
       <section ref={popoverRef} role="dialog" aria-label="Market session details"
         data-acg-chart-session-popover
         style={{ top: position.top, left: position.left }}

@@ -17,6 +17,9 @@ assert.equal(build.status,0,'Production build must succeed');
 const forbidden=[];
 let refreshes=0;
 let unavailable=false;
+let holdRefresh=false;
+const held=new Set();
+const releaseHeld=()=>{holdRefresh=false;for(const finish of held)finish();held.clear();};
 const api=createServer((req,res)=>{
  const cors={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Credentials':'true',
   'Access-Control-Allow-Methods':'POST, OPTIONS','Access-Control-Allow-Headers':'x-acg-refresh, authorization, content-type',
@@ -28,8 +31,9 @@ const api=createServer((req,res)=>{
  if(req.method==='OPTIONS'){res.writeHead(204,cors);return res.end();}
  if(req.method!=='POST'){forbidden.push(req.method+' '+path);res.writeHead(405,cors);return res.end('{}');}
  refreshes++;
- res.writeHead(unavailable?503:401,cors);
- res.end(JSON.stringify({error:{code:unavailable?'UNAVAILABLE':'UNAUTHENTICATED',message:unavailable?'Test API unavailable':'No session'}}));
+ const status=unavailable?503:401;
+ const finish=()=>{if(res.destroyed||res.writableEnded)return;res.writeHead(status,cors);res.end(JSON.stringify({error:{code:status===503?'UNAVAILABLE':'UNAUTHENTICATED',message:status===503?'Test API unavailable':'No session'}}));};
+ if(holdRefresh){held.add(finish);res.once('close',()=>held.delete(finish));}else finish();
 });
 await new Promise((resolve,reject)=>{api.once('error',reject);api.listen(65534,'127.0.0.1',resolve);});
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','5198','--strictPort'],{env,stdio:'ignore'});
@@ -43,12 +47,14 @@ try{
  for(const width of (ios?[390]:[320,390,1440])){
   const page=await browser.newPage(ios?{...devices['iPhone 13'],reducedMotion:'reduce'}:{viewport:{width,height:width===320?640:880},isMobile:width<500,hasTouch:width<500,reducedMotion:'reduce'});
   const shotPrefix=ios?'artifacts/public-entry-ios-':'artifacts/public-entry-';
-  const errors=[],failed=[],sockets=[];
+  const errors=[],failed=[],sockets=[],guestExternal=[];
+  let checkingGuest=false;
   let stage='initial';
   const mark=label=>{stage=label;console.log('PUBLIC_ENTRY_STAGE',ios?'webkit':'chrome',width,label);};
   page.on('pageerror',error=>errors.push(error.message.slice(0,200)));
   page.on('requestfailed',request=>{const url=new URL(request.url());if(url.origin===origin||url.port==='65534')failed.push(url.pathname+' '+request.failure()?.errorText);});
   page.on('websocket',socket=>sockets.push(new URL(socket.url()).pathname));
+  page.on('request',req=>{const url=new URL(req.url());if(checkingGuest&&url.origin!==origin&&url.port!=='65534'&&/^https?:$/.test(url.protocol))guestExternal.push(url.hostname);});
   const guest=page.locator('[data-acg-guest-workspace="true"]');
   const fit=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'No horizontal overflow');
   const guestReady=async()=>{
@@ -57,6 +63,8 @@ try{
    assert.equal(new URL(page.url()).pathname,'/terminal');
    assert.equal(new URL(page.url()).search,'');
    assert.equal(await guest.getByText('SAMPLE CHART DATA').count(),1);
+   await guest.locator('[data-acg-local-sample-icon]').waitFor({state:'visible'});
+   assert.equal(await guest.locator('[data-acg-chart-session-button]').count(),0);
    await fit();
   };
   const follow=async(link,path)=>{
@@ -68,9 +76,23 @@ try{
    // UI-only: no real authentication submissions or provider credentials.
    await page.route('https://*.supabase.co/**',route=>route.abort());
    // Cold launch is the actual manifest start URL. Check independently of auth navigation.
-   mark('cold terminal launch');
+   mark('cold terminal launch while session verification is held');
+   checkingGuest=true;
+   holdRefresh=true;
+   const before=refreshes;
    await page.goto(origin+'/terminal',{waitUntil:'domcontentloaded'});
    await guestReady();
+   for(let i=0;i<80&&refreshes===before;i++)await delay(25);
+   assert.ok(refreshes>before && held.size>0,'Guest chart must render before session verification responds');
+   assert.equal(await guest.getByRole('button',{name:'Select market'}).count(),1);
+   for(const name of [/Gold/,/Bitcoin/,/Euro/]){
+    await guest.getByRole('button',{name:'Select market'}).click();
+    await guest.getByRole('group',{name:'Select sample instrument'}).getByRole('button',{name}).click();
+    await guestReady();
+   }
+   releaseHeld();
+   await guestReady();
+   checkingGuest=false;
    mark('landing');
    await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
    await page.waitForURL(origin+'/');
@@ -134,15 +156,16 @@ try{
    unavailable=false;
    assert.deepEqual(errors,[],'No uncaught browser errors');
    assert.deepEqual(sockets,[],'Guest must never subscribe to trading WebSockets');
-   assert.deepEqual(forbidden,[],'Guest and auth screens cannot request privileged APIs');
+   assert.deepEqual(forbidden,[],'Only the session refresh endpoint may be requested by guests');
+   assert.deepEqual(guestExternal,[],'Guest chart artwork must not depend on third-party network requests');
   }catch(error){
    console.error('PUBLIC_ENTRY_FAILURE',JSON.stringify({stage,url:new URL(page.url()).pathname,errors,failed,refreshes,forbidden}));
    // Only a test browser with no customer credentials is captured.
    try{console.error('PUBLIC_ENTRY_DOM',JSON.stringify(await page.evaluate(()=>({ready:document.readyState,title:document.title,text:document.body.innerText.slice(0,1200)}))));}catch{/* document not available */}
    try{await page.screenshot({path:shotPrefix+'failure-'+width+'.png',timeout:5000});}catch{/* page may not have committed */}
    throw error;
-  }finally{unavailable=false;await page.close();}
+  }finally{releaseHeld();unavailable=false;await page.close();}
  }
  assert.ok(refreshes>0,'Session bootstrap must have reached the controlled HTTP API');
  console.log(ios?'IPHONE_WEBKIT_EMULATED_ENTRY_PASS':'PUBLIC_ENTRY_AUTH_DESKTOP_MOBILE_PASS');
-}finally{await browser?.close();server.kill('SIGTERM');api.closeAllConnections();api.close();}
+}finally{releaseHeld();await browser?.close();server.kill('SIGTERM');api.closeAllConnections();api.close();}
