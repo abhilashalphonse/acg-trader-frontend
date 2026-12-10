@@ -56,6 +56,8 @@ async function freshQuote(request, symbol, token, timeout=60000) {
   const maxQuoteAgeMs = quoteAgeLimits.get(symbol);
   assert(Number.isFinite(maxQuoteAgeMs) && maxQuoteAgeMs > 0, 'Missing backend quote age contract for ' + symbol);
   let refreshStatus = null;
+  let refreshErrorCode = null;
+  let accountAuthStatus = null;
   try {
     return await waitForExecutableProviderQuote({
       getQuote: requested => quote(request, requested),
@@ -69,6 +71,16 @@ async function freshQuote(request, symbol, token, timeout=60000) {
             timeout:Math.max(1,budget), failOnStatusCode:false,
           });
           refreshStatus = response.status();
+          if (!response.ok()) {
+            const code = (await response.json().catch(()=>null))?.error?.code;
+            refreshErrorCode = typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,80}$/.test(code) ? code : 'UNKNOWN';
+            if (refreshStatus === 401 && accountAuthStatus === null && budget >= 2000) {
+              const authCheck = await request.get(api+'/v1/auth/accounts',{
+                headers:{Authorization:'Bearer '+token}, timeout:2000, failOnStatusCode:false,
+              });
+              accountAuthStatus = authCheck.status();
+            }
+          }
         } catch { refreshStatus = 'transport-error'; }
       } : null,
     });
@@ -77,7 +89,7 @@ async function freshQuote(request, symbol, token, timeout=60000) {
     try {
       const response = await request.get(api+'/v1/market/status',{timeout:4000});
       const status = (await response.json()).symbols?.find(item=>item.symbol===symbol);
-      console.error('PR72_QUOTE_DIAGNOSTIC',JSON.stringify({symbol,refreshStatus,
+      console.error('PR72_QUOTE_DIAGNOSTIC',JSON.stringify({symbol,refreshStatus,refreshErrorCode,accountAuthStatus,
         state:status?.state, provider:status?.provider, configured:status?.configured,
         ageMs:status?.ageMs, receiptAgeMs:status?.receiptAgeMs, providerEventAgeMs:status?.providerEventAgeMs,
         isStale:status?.isStale, marketDataAvailable:status?.marketDataAvailable,

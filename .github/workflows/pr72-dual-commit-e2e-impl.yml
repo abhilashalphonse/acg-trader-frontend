@@ -34,6 +34,30 @@ jobs:
             exit 1
           fi
 
+      - name: Probe protected Twelve Data credential without exposing provider payload
+        env:
+          PROVIDER_KEY: ${{ secrets.ACG_E2E_TWELVE_DATA_API_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          for (const symbol of ['BTC/USD', 'EUR/USD']) {
+            try {
+              const url = new URL('https://api.twelvedata.com/price');
+              url.searchParams.set('symbol', symbol);
+              url.searchParams.set('apikey', process.env.PROVIDER_KEY);
+              const response = await fetch(url, { signal: AbortSignal.timeout(10000), redirect: 'error' });
+              const body = await response.json().catch(() => null);
+              const providerCode = Number.isInteger(body?.code) ? body.code : null;
+              const validPrice = Number.isFinite(Number(body?.price)) && Number(body.price) > 0;
+              console.log('PR72_PROVIDER_PREFLIGHT', JSON.stringify({ symbol, httpStatus: response.status, providerCode, validPrice }));
+              if (response.status === 401 || response.status === 403 || providerCode === 401 || providerCode === 403) {
+                console.log('::warning::Twelve Data REST credential or entitlement rejected; the real-stream acceptance gate remains mandatory.');
+              }
+            } catch {
+              console.log('PR72_PROVIDER_PREFLIGHT', JSON.stringify({symbol, transportError: true}));
+            }
+          }
+          JS
+
       - name: Check private/backend repository access before acceptance
         env:
           GH_TOKEN: ${{ secrets.ACG_E2E_REPO_READ_TOKEN }}
