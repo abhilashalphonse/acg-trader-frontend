@@ -91,3 +91,11 @@ export function canNavigateWithinEntry(from,to) {
   return from.origin===to.origin && INTERNAL_ENTRY_PATHS.has(from.pathname) && INTERNAL_ENTRY_PATHS.has(to.pathname)
     && !from.search && !from.hash && !to.search && !to.hash;
 }
+
+export const ENTRY_NAVIGATION_EVENT='acg-entry-navigation';
+export function navigateEntry(path){
+ const from=new URL(window.location.href),to=new URL(path,from);
+ if(!canNavigateWithinEntry(from,to)){window.location.assign(to.href);return;}
+ window.history.pushState({},'',to.pathname);
+ window.dispatchEvent(new Event(ENTRY_NAVIGATION_EVENT));
+}

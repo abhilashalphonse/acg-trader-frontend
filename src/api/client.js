@@ -61,6 +61,7 @@ export async function apiRequest(path, {
   timeoutMs = traderConfig.requestTimeoutMs,
   workspaceProgress = null,
   workspaceDelta = null,
+  credentials = 'include',
 } = {}) {
   const abort = combineAbortSignals(signal, timeoutMs);
   const requestHeaders = new Headers(headers);
@@ -75,7 +76,7 @@ export async function apiRequest(path, {
       headers: requestHeaders,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: abort.signal,
-      credentials: 'include',
+      credentials,
     });
   } catch (error) {
     abort.cleanup();

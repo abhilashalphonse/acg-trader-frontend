@@ -86,18 +86,18 @@ export function normalizeWatchlistWorkspace(workspace, instruments = []) {
   return { activeListId, lists };
 }
 
-function loadWorkspace() {
+function loadWorkspace(storageKey=WATCHLIST_STORAGE_KEY) {
   if (typeof window === 'undefined') return EMPTY_WORKSPACE;
   try {
-    const stored = JSON.parse(window.localStorage.getItem(WATCHLIST_STORAGE_KEY) || 'null');
+    const stored = JSON.parse(window.localStorage.getItem(storageKey) || 'null');
     return stored?.lists?.length ? stored : EMPTY_WORKSPACE;
   } catch {
     return EMPTY_WORKSPACE;
   }
 }
 
-export function useWatchlists(instruments = []) {
-  const [workspace, setWorkspace] = useState(loadWorkspace);
+export function useWatchlists(instruments = [], {storageKey=WATCHLIST_STORAGE_KEY}={}) {
+  const [workspace, setWorkspace] = useState(()=>loadWorkspace(storageKey));
   const catalogKey = useMemo(
     () => instruments.map(item => String(item?.symbol || '').toUpperCase()).filter(Boolean).join('|'),
     [instruments],
@@ -113,13 +113,13 @@ export function useWatchlists(instruments = []) {
 
   useEffect(() => {
     if (typeof window === 'undefined' || !workspace.lists?.length) return;
-    try { window.localStorage.setItem(WATCHLIST_STORAGE_KEY, JSON.stringify(workspace)); } catch { /* non-critical preference */ }
-  }, [workspace]);
+    try { window.localStorage.setItem(storageKey, JSON.stringify(workspace)); } catch { /* non-critical preference */ }
+  }, [workspace,storageKey]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
     const onStorage = event => {
-      if (event.key !== WATCHLIST_STORAGE_KEY || !event.newValue) return;
+      if (event.key !== storageKey || !event.newValue) return;
       try {
         const incoming = JSON.parse(event.newValue);
         setWorkspace(normalizeWatchlistWorkspace(incoming, instruments));
@@ -127,7 +127,7 @@ export function useWatchlists(instruments = []) {
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [instruments]);
+  }, [instruments,storageKey]);
 
   const activeList = useMemo(
     () => workspace.lists?.find(list => list.id === workspace.activeListId) || workspace.lists?.[0] || { id: 'favorites', name: 'Favorites', symbols: [] },

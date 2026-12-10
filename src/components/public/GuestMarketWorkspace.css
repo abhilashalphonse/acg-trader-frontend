@@ -1,5 +1,5 @@
-/* Isolated, intentionally unprivileged sample-chart workspace. */
-.acg-guest-workspace{display:flex;flex-direction:column;min-height:100dvh;background:#08090b;color:#e9edf2;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
+/* Public workspace reuses the production chart, watchlist and controls. */
+.acg-guest-workspace{display:flex;flex-direction:column;min-height:100dvh;background:#000000;color:#e9edf2;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
 .acg-guest-workspace *{box-sizing:border-box}
 .acg-guest-workspace button{cursor:pointer}
 .acg-guest-header{height:55px;flex:0 0 55px;display:flex;align-items:center;gap:18px;padding:0 19px;border-bottom:1px solid #292c32;background:#0d0e11}
@@ -24,7 +24,7 @@
 .acg-guest-timeframes button[aria-pressed=true]{background:#2b2f35;color:#f2f5f7}
 .acg-guest-action{display:flex;align-items:center;gap:6px;min-height:28px;padding:4px 8px;border:0;border-radius:4px;background:transparent;color:#b6c0cb;font-size:11px}
 .acg-guest-action:hover{background:#26292f;color:#f5f7f9}
-.acg-guest-main{display:flex;flex:1 1 auto;min-height:400px;height:calc(100dvh - 55px - 35px - 46px - 45px);overflow:hidden}
+.acg-guest-main{display:flex;flex:1 1 auto;min-height:400px;height:calc(100dvh - 55px - 46px - 45px - 45px);overflow:hidden}
 .acg-guest-chart{flex:1 1 auto;min-width:0;min-height:360px;position:relative;background:#08090b}
 .acg-guest-chart-note{position:absolute;top:5px;right:14px;z-index:90;pointer-events:none;display:flex;gap:10px;align-items:center;max-width:calc(100% - 80px);color:#8b96a2;font-size:9px;letter-spacing:.03em}
 .acg-guest-chart-note span{color:#d4bb8a}
@@ -57,3 +57,5 @@
  .acg-guest-header-actions a{min-height:44px;display:inline-flex;align-items:center}
  .acg-guest-header-actions .acg-guest-primary{min-height:36px}
 }
+
+.acg-guest-toolbar{position:relative;background:#09090b}.acg-guest-chart{background:#000}.acg-public-price{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}.acg-public-status{font-size:10px;color:#a6a6ab;margin-right:auto}.acg-public-chart-controls{padding-top:4px;background:#09090b}.acg-public-watchlist{flex:0 0 310px;width:310px;overflow:auto;background:#080808;border-left:1px solid #252525}.acg-public-watchlist section{min-height:0}.acg-guest-markets{width:min(360px,calc(100vw - 24px));max-height:min(65dvh,520px);overflow:auto}.acg-guest-markets input{width:100%;height:38px;padding:8px;color:#eee;background:#080808;border:1px solid #3a3a3a;font-size:16px}.acg-guest-market-row{display:flex;align-items:center}.acg-guest-market-row>button:first-child{flex:1;min-width:0;align-items:center;justify-content:flex-start}.acg-guest-market-row>button:last-child{flex:0 0 34px;width:34px}.acg-guest-market-row>button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acg-guest-workspace [role=dialog][aria-label='Chart appearance settings']{right:4px;top:42px}@media(max-width:860px){.acg-public-watchlist{width:100%;flex:none;max-height:420px}.acg-public-chart-controls>div{padding-inline:4px}.acg-public-price{font-size:12px}.acg-guest-toolbar{gap:4px}.acg-guest-toolbar .acg-guest-action span{display:none}}

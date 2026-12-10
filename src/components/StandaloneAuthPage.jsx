@@ -2,7 +2,7 @@ import React, { useEffect, useId, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import './StandaloneAuthPage.css';
 import './StandaloneAuthPage.editorial.css';
-import { AUTH_PATHS, authModeForPath } from '../landing/landing-routing.js';
+import { AUTH_PATHS, authModeForPath, navigateEntry } from '../landing/landing-routing.js';
 import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import { SupabaseBrowserAuth, supabaseOnboardingEnabled } from '../auth/supabase-browser.js';
 
@@ -74,7 +74,7 @@ export default function StandaloneAuthPage() {
     if (!token) { go('signin'); return; }
     try {
       await auth.loginPersonalDemo(token);
-      window.location.assign('/terminal');
+      navigateEntry('/terminal');
     } catch (nextError) {
       if (['PERSONAL_DEMO_LEDGER_UNAVAILABLE', 'PERSONAL_DEMO_UNAVAILABLE',
         'IDENTITY_CONFIRMATION_UNAVAILABLE', 'NETWORK_ERROR',

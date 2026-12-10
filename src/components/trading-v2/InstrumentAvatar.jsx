@@ -304,9 +304,9 @@ function CommodityVisual({ symbol, size }) {
   );
 }
 
-function IndexVisual({ symbol, size }) {
+function IndexVisual({ symbol, size, localOnly=false }) {
   const region = INDEX_REGIONS[symbol];
-  const src = flagImageUrl(region);
+  const src = localOnly ? (['EU','US'].includes(region)?'/instruments/'+region.toLowerCase()+'.svg':'') : flagImageUrl(region);
   const [failed, setFailed] = useState(false);
 
   return (
@@ -389,7 +389,11 @@ function LocalSampleAvatar({instrument,size=30,className=''}) {
     ? <><span className="absolute bottom-0 left-0 z-0"><FlagVisual key={quote} currency={quote} size={coin} localOnly/></span>
         <span className="absolute right-0 top-0 z-10"><FlagVisual key={base} currency={base} size={coin} localOnly/></span></>
     : assetClass==='CRYPTO' ? <CryptoVisual token={base} size={outer}/>
-    : <MetalVisual symbol={symbol} size={outer}/>;
+    : assetClass==='METAL' ? <MetalVisual symbol={symbol} size={outer}/>
+    : assetClass==='ENERGY' ? <EnergyVisual symbol={symbol} size={outer}/>
+    : assetClass==='INDEX' ? <IndexVisual symbol={symbol} size={outer} localOnly/>
+    : assetClass==='EQUITY' ? <EquityVisual symbol={symbol} size={outer}/>
+    : <CommodityVisual symbol={symbol} size={outer}/>;
   return <span data-acg-local-sample-icon className={`relative inline-grid shrink-0 place-items-center ${className}`}
     style={{width:outer,height:outer}} aria-hidden="true" title={instrument?.name||symbol}>{visual}</span>;
 }

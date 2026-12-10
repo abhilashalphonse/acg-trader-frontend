@@ -9,7 +9,7 @@ import { AuthProvider } from './auth/AuthProvider.jsx';
 import { TradingProvider } from './store/TradingProvider.jsx';
 import './index.css';
 import './styles/acg-pure-black.css';
-import { canonicalLegacyEntry, resolveEntrySurface, canNavigateWithinEntry } from './landing/landing-routing.js';
+import { canonicalLegacyEntry, resolveEntrySurface, canNavigateWithinEntry, ENTRY_NAVIGATION_EVENT } from './landing/landing-routing.js';
 
 // The static marketing page and OAuth/federation launches retain normal
 // document navigation. Plain, same-origin auth/terminal links reuse the
@@ -35,7 +35,8 @@ function EntryWorkspace(){
     };
     document.addEventListener('click',follow);
     window.addEventListener('popstate',sync);
-    return()=>{document.removeEventListener('click',follow);window.removeEventListener('popstate',sync);};
+    window.addEventListener(ENTRY_NAVIGATION_EVENT,sync);
+    return()=>{document.removeEventListener('click',follow);window.removeEventListener('popstate',sync);window.removeEventListener(ENTRY_NAVIGATION_EVENT,sync);};
   },[]);
   if(entry==='personal-auth')return <StandaloneAuthPage/>;
   return <PublicTerminalGate key={route}>

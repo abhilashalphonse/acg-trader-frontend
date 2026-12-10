@@ -308,7 +308,7 @@ test('public marketing keeps tenant-native and federation entry with no Supabase
   assert.equal(resolveEntrySurface('/terminal',''),'terminal');
   assert.match(auth, /exchangeFederationTicket/);
   assert.match(auth, /setReturningSessionHint/);
-  assert.match(signup, /window\.location\.assign\('\/terminal'\)/);
+  assert.match(signup, /navigateEntry\('\/terminal'\)/);
   assert.doesNotMatch(signup, /selectOrganization|orgs\.map|tenantId/);
 });
 

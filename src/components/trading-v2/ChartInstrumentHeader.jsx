@@ -36,7 +36,7 @@ const timeframeLabel = value => ({
 }[String(value || '').toUpperCase()] || String(value || ''));
 
 export default function ChartInstrumentHeader({
-  instrument, symbol, timeframe, light = false, compact = false, sampleOnly = false,
+  instrument, symbol, timeframe, light = false, compact = false, sampleOnly = false, localArtwork = false,
 }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -98,7 +98,7 @@ export default function ChartInstrumentHeader({
     <div data-testid="chart-symbol-row" data-acg-chart-instrument-header
       className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 leading-[18px]">
       <span className="inline-flex shrink-0 items-center" aria-hidden="true">
-        <InstrumentAvatar instrument={instrument || { symbol }} size={18} singleAsset sampleOnly={sampleOnly}/>
+        <InstrumentAvatar instrument={instrument || { symbol }} size={18} singleAsset sampleOnly={sampleOnly||localArtwork}/>
       </span>
       <span data-testid="chart-symbol" title={name}
         className={`min-w-0 max-w-[min(50vw,290px)] truncate text-[12px] font-semibold tracking-[-0.015em] ${text}`}>

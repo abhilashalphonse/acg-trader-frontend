@@ -11,7 +11,7 @@ export default function PublicTerminalGate({children}) {
   const path=typeof window==='undefined'?'':window.location.pathname;
   const query=typeof window==='undefined'?'':window.location.search;
   if(!shouldUseGuestMarketWorkspace(path,query))return children;
-  // Public samples can paint while the authoritative refresh is pending.
+  // Public market access can start while authoritative session refresh is pending.
   // Only a verified session can mount the protected trading workspace.
   // Reauthentication retains the original secure recovery gate, never cached access.
   if(auth.authenticated || auth.status==='reauth-required')return children;
