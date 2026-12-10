@@ -17,9 +17,9 @@ assert(['twelve-data','mt5'].includes(expectedProvider), 'Unsupported acceptance
 const privateData = JSON.parse(fs.readFileSync(process.env.PR72_E2E_PRIVATE_DATA, 'utf8'));
 const checks = [];
 const record = name => checks.push(name);
-const browser = await chromium.launch({ ...(process.env.PR72_USE_BUNDLED_CHROMIUM === '1' ? {} : {channel:'chrome'}), headless: true, args: ['--no-sandbox'] });
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] });
 const report = { outcome:'FAIL', checks:[], browser:'Chrome', authPaths:[], providerLive:false,
-  credentialPersistence:false, provider:expectedProvider, frontendSha:process.env.PR72_FRONTEND_SHA,
+  credentialPersistence:false, frontendSha:process.env.PR72_FRONTEND_SHA,
   backendSha:process.env.PR72_BACKEND_SHA, blockedReason:null };
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const quoteAgeLimits = new Map();
@@ -54,52 +54,14 @@ async function quote(request, symbol) {
   const body=await response.json();
   return body.quotes?.find(q=>q.symbol===symbol)||null;
 }
-async function freshQuote(request, symbol, token, timeout=60000) {
+async function freshQuote(request, symbol, timeout=60000) {
   const maxQuoteAgeMs = quoteAgeLimits.get(symbol);
   assert(Number.isFinite(maxQuoteAgeMs) && maxQuoteAgeMs > 0, 'Missing backend quote age contract for ' + symbol);
-  let refreshStatus = null;
-  let refreshErrorCode = null;
-  let accountAuthStatus = null;
-  try {
-    return await waitForExecutableProviderQuote({
-      expectedProvider,
-      getQuote: requested => quote(request, requested),
-      symbol, maxQuoteAgeMs, timeoutMs: timeout,
-      // BTC may not be the selected/priority chart. Request genuine provider recovery
-      // through the normal protected endpoint; FX conversion recovery stays unchanged.
-      refreshQuote: expectedProvider === 'twelve-data' && symbol === 'BTCUSD' ? async (requested, budget) => {
-        try {
-          const response = await request.post(api+'/v1/market/quote/refresh', {
-            headers:{Authorization:'Bearer '+token}, data:{symbol:requested},
-            timeout:Math.max(1,budget), failOnStatusCode:false,
-          });
-          refreshStatus = response.status();
-          if (!response.ok()) {
-            const code = (await response.json().catch(()=>null))?.error?.code;
-            refreshErrorCode = typeof code === 'string' && /^[A-Z][A-Z0-9_]{0,80}$/.test(code) ? code : 'UNKNOWN';
-            if (refreshStatus === 401 && accountAuthStatus === null && budget >= 2000) {
-              const authCheck = await request.get(api+'/v1/auth/accounts',{
-                headers:{Authorization:'Bearer '+token}, timeout:2000, failOnStatusCode:false,
-              });
-              accountAuthStatus = authCheck.status();
-            }
-          }
-        } catch { refreshStatus = 'transport-error'; }
-      } : null,
-    });
-  } catch (error) {
-    // Aggregate status only: no prices, credentials, raw provider errors or account data.
-    try {
-      const response = await request.get(api+'/v1/market/status',{timeout:4000});
-      const status = (await response.json()).symbols?.find(item=>item.symbol===symbol);
-      console.error('PR72_QUOTE_DIAGNOSTIC',JSON.stringify({symbol,refreshStatus,refreshErrorCode,accountAuthStatus,
-        state:status?.state, provider:status?.provider, configured:status?.configured,
-        ageMs:status?.ageMs, receiptAgeMs:status?.receiptAgeMs, providerEventAgeMs:status?.providerEventAgeMs,
-        isStale:status?.isStale, marketDataAvailable:status?.marketDataAvailable,
-        subscriptionFailed:Boolean(status?.subscriptionError), priority:status?.priority}));
-    } catch { console.error('PR72_QUOTE_DIAGNOSTIC unavailable'); }
-    throw error;
-  }
+  return waitForExecutableProviderQuote({
+    expectedProvider,
+    getQuote: requested => quote(request, requested),
+    symbol, maxQuoteAgeMs, timeoutMs: timeout,
+  });
 }
 async function freshConversionQuote(request, timeoutMs=60000) {
   return waitForExecutableProviderQuote({
@@ -157,7 +119,7 @@ async function tradingRequest(request, method, path, token, data, symbols) {
     waitForQuote: async remaining => {
       const deadline = Date.now() + remaining;
       for (const symbol of symbols) {
-        await freshQuote(request, symbol, token, Math.max(1, deadline - Date.now()));
+        await freshQuote(request, symbol, Math.max(1, deadline - Date.now()));
       }
     },
   });
@@ -258,8 +220,8 @@ try {
     assert(Number.isFinite(age) && age > 0, 'Backend instrument quote freshness limit must be valid');
     quoteAgeLimits.set(contract.symbol, age);
   }
-  const liveBtc=await freshQuote(federatedContext.request,'BTCUSD',token);
-  const liveFx=await freshQuote(federatedContext.request,'EURUSD',token);
+  const liveBtc=await freshQuote(federatedContext.request,'BTCUSD');
+  const liveFx=await freshQuote(federatedContext.request,'EURUSD');
   assert(liveBtc.source&&liveFx.source);
   report.providerLive=true;
   record('real provider quote freshness for BTCUSD and EURUSD');
@@ -388,7 +350,7 @@ try {
   await assertNoOrderForKey(federatedContext.request,token,euro,'ci-eur-fx-outage');
   record('isolated FX delivery interruption blocks exposure');
   await control(federatedContext.request,'recover',{symbol:'EURUSD'});
-  await freshQuote(federatedContext.request,'EURUSD',token);
+  await freshQuote(federatedContext.request,'EURUSD');
   await page.waitForFunction(() => {
     const row=[...document.querySelectorAll('[aria-label="Account trading metrics"] .v4-positions-metric')]
       .find(el=>el.querySelector('span')?.textContent==='Equity');
