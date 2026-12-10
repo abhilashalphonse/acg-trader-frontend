@@ -52,14 +52,14 @@ export default function GuestMarketWorkspace() {
   return <TradingContext.Provider value={emptyTradingStore}>
     <div className="acg-guest-workspace" data-acg-guest-workspace="true">
       <header className="acg-guest-header">
-        <a href="/acg-landing-v6.html" className="acg-guest-brand" aria-label="ACG Trader landing page">
+        <a href="/" className="acg-guest-brand" aria-label="ACG Trader landing page">
           <img src="/acg-tab-icon.svg?v=1" alt="" width="30" height="30"/>
           <span>ACG <span className="acg-guest-brand-muted">Trader</span></span>
         </a>
         <span className="acg-guest-state" aria-label="Guest workspace">Explore Markets <span>· Guest</span></span>
         <div className="acg-guest-header-actions">
-          <a href="/?acg_auth=signin" className="acg-guest-login">Log in</a>
-          <a href="/?acg_auth=signup" className="acg-guest-primary" data-acg-gated="demo">Sign up <ArrowUpRight size={15}/></a>
+          <a href="/login" className="acg-guest-login">Log in</a>
+          <a href="/signup" className="acg-guest-primary" data-acg-gated="demo">Sign up <ArrowUpRight size={15}/></a>
         </div>
       </header>
       <div className="acg-guest-disclaimer" role="status">
@@ -111,8 +111,8 @@ export default function GuestMarketWorkspace() {
       </main>
       <footer className="acg-guest-footer">
         <span>Guest drawings are saved only in this browser. No market orders or personal account data are available in guest mode.</span>
-        <div><a href="/terminal?acg_connect_prop=1" data-acg-gated="account"><LockKeyhole size={13}/> Connect broker / prop account</a>
-          <a href="/?acg_auth=signin" data-acg-gated="save">Sign in to your account</a></div>
+        <div><a href="/login/broker" data-acg-gated="account"><LockKeyhole size={13}/> Connect broker / prop account</a>
+          <a href="/login" data-acg-gated="save">Sign in to your account</a></div>
       </footer>
     </div>
   </TradingContext.Provider>;

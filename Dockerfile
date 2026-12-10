@@ -25,6 +25,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/dist ./dist
 COPY server.mjs ./server.mjs
+COPY src/landing/landing-routing.js ./src/landing/landing-routing.js
 USER node
 EXPOSE 3000
 CMD ["node", "server.mjs"]

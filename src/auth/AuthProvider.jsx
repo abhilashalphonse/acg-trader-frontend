@@ -392,6 +392,11 @@ export function AuthProvider({ children }) {
             const response = await authApi.exchangeFederationTicket(ticket, controller.signal);
             if (controller.signal.aborted) return;
             commitSession(sessionFromAuthResponse(response));
+            // Legacy root federation launches end at the canonical terminal.
+            if (window.location.pathname === '/') {
+              const current = new URL(window.location.href);
+              window.history.replaceState(window.history.state, '', '/terminal' + current.search + current.hash);
+            }
           } catch (nextError) {
             if (controller.signal.aborted) return;
             hardClearSession(nextError);

@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import process from 'node:process';
 import { readFile, stat } from 'node:fs/promises';
 import { resolve, extname, sep } from 'node:path';
+import { shouldOpenPublicHome } from './src/landing/landing-routing.js';
 
 const ROOT = resolve(process.cwd(), 'dist');
 const PORT = Number(process.env.PORT || 3000);
@@ -68,7 +69,8 @@ createServer(async (req, res) => {
   if (pathname.includes('\\') || pathname.split('/').includes('..') || pathname.includes('\0')) {
     res.writeHead(400); return res.end();
   }
-  let file = resolve(ROOT, '.' + pathname);
+  const search = new URL(req.url, 'http://localhost').search;
+  let file = resolve(ROOT, '.' + (shouldOpenPublicHome(pathname, search) ? '/acg-landing-v6.html' : pathname));
   if (file !== ROOT && !file.startsWith(ROOT + sep)) {
     res.writeHead(403); return res.end();
   }

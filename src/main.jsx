@@ -9,22 +9,22 @@ import { AuthProvider } from './auth/AuthProvider.jsx';
 import { TradingProvider } from './store/TradingProvider.jsx';
 import './index.css';
 import './styles/acg-pure-black.css';
-import { ACTIVE_TERMINAL_MARKER, shouldOpenLandingPreview, shouldOpenPublicHome, shouldOpenStandaloneAuth } from './landing/landing-routing.js';
+import { canonicalLegacyEntry, shouldOpenLandingPreview, shouldOpenPublicHome, shouldOpenStandaloneAuth } from './landing/landing-routing.js';
 
-let activeTerminal = false;
-try { activeTerminal = window.sessionStorage.getItem(ACTIVE_TERMINAL_MARKER) === '1'; } catch { /* storage unavailable */ }
+const legacyEntry = canonicalLegacyEntry(window.location.pathname, window.location.search, window.location.hash);
+if (legacyEntry) window.history.replaceState(window.history.state, '', legacyEntry);
 if (import.meta.env.VITE_ACG_PUBLIC_DOCK_PREVIEW === 'true') {
   window.location.replace('/v4-dock-preview.html');
 } else if (shouldOpenLandingPreview(window.location.search)) {
-  window.location.replace('/acg-landing-v6.html');
+  window.location.replace('/acg-landing-v6.html' + window.location.search + window.location.hash);
  } else if (shouldOpenStandaloneAuth(window.location.pathname, window.location.search)) {
   createRoot(document.getElementById('root')).render(
     <AppErrorBoundary>
       <AuthProvider><StandaloneAuthPage /></AuthProvider>
     </AppErrorBoundary>,
   );
-} else if (shouldOpenPublicHome(window.location.pathname, window.location.search, activeTerminal)) {
-  window.location.replace('/acg-landing-v6.html');
+} else if (shouldOpenPublicHome(window.location.pathname, window.location.search)) {
+  window.location.replace('/acg-landing-v6.html' + window.location.search + window.location.hash);
 } else {
   createRoot(document.getElementById('root')).render(
     <AppErrorBoundary>

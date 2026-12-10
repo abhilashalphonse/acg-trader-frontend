@@ -4,6 +4,7 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <meta name="theme-color" content="#08090b"/>
+<link rel="canonical" href="https://acgtrader.com/"/>
 <meta name="description" content="ACG Trader is a chart-first trading platform for market analysis, risk-based order planning and simulated trading through authorized accounts."/>
 <meta name="referrer" content="no-referrer"/>
 <link rel="icon" type="image/png" href="/acg-logo.png"/>
@@ -402,9 +403,9 @@ html{scroll-padding-top:80px}
   <nav class="desktop-nav" aria-label="Main navigation">
    <a href="#platform">Platform</a><a href="#market-intro">Markets</a><a href="/contact.html">Support</a>
   </nav>
-  <div class="header-actions"><a class="btn-text" href="/?acg_auth=signin">Log in</a><a class="btn btn-white" href="/terminal">Explore Markets <span class="arrow" aria-hidden="true">↗</span></a></div>
-  <a class="mobile-quick-login" href="/?acg_auth=signin">Log in</a>
-  <details class="mobile-nav"><summary aria-label="Open navigation"><span class="menu-lines" aria-hidden="true"><i></i><i></i></span> Menu</summary><nav class="mobile-dropdown" aria-label="Mobile navigation"><a href="#platform">Platform</a><a href="#market-intro">Markets</a><a href="/contact.html">Support</a><a href="/?acg_auth=signin">Log in</a><a class="mobile-signin" href="/terminal">Explore Markets ↗</a><a href="/?acg_auth=signup">Create account</a><a href="/terminal?acg_login=1">ACG Funded sign in</a><a href="/terminal?acg_connect_prop=1">Connect authorized account</a></nav></details>
+  <div class="header-actions"><a class="btn-text" href="/login">Log in</a><a class="btn btn-white" href="/terminal">Explore Markets <span class="arrow" aria-hidden="true">↗</span></a></div>
+  <a class="mobile-quick-login" href="/login">Log in</a>
+  <details class="mobile-nav"><summary aria-label="Open navigation"><span class="menu-lines" aria-hidden="true"><i></i><i></i></span> Menu</summary><nav class="mobile-dropdown" aria-label="Mobile navigation"><a href="#platform">Platform</a><a href="#market-intro">Markets</a><a href="/contact.html">Support</a><a href="/login">Log in</a><a class="mobile-signin" href="/terminal">Explore Markets ↗</a><a href="/signup">Create account</a><a href="/login/funded">ACG Funded sign in</a><a href="/login/broker">Connect authorized account</a></nav></details>
  </div>
 </header>
 <main id="main">
@@ -422,7 +423,7 @@ html{scroll-padding-top:80px}
    <p class="acg-cinema-subhead">Chart-first execution. Risk-based order planning.</p>
    <div class="acg-cinema-actions">
     <a class="acg-cinema-btn acg-cinema-primary" href="/terminal">Explore Markets <span aria-hidden="true">↗</span></a>
-    <a class="acg-cinema-btn acg-cinema-secondary" href="/?acg_auth=signup">Start Trading <span aria-hidden="true">↗</span></a>
+    <a class="acg-cinema-btn acg-cinema-secondary" href="/signup">Start Trading <span aria-hidden="true">↗</span></a>
    </div>
    <a class="acg-cinema-enterprise" href="/contact.html?topic=enterprise">For Enterprise <span aria-hidden="true">↗</span></a>
    <p class="acg-cinema-disclosure">Simulated trading for authorized accounts. ACG Trader is not a broker and does not accept trading deposits. Costs depend on account terms.</p>
@@ -543,8 +544,8 @@ html{scroll-padding-top:80px}
 </section>
  <section class="section access" id="access"><div class="shell">
   <div class="section-head"><div><h2>Know your account.<br/>Know your platform.</h2></div><p>ACG Trader is trading technology. Your account issuer determines your credentials and eligibility to use the platform.</p></div>
-  <div class="access-grid"><article class="access-card"><h3>ACG Funded users</h3><p>Sign in with the trading-account ID and password issued for your ACG Funded account. These are not your email, Google or banking credentials.</p><a class="btn btn-white" href="/terminal?acg_login=1">ACG Funded sign in <span class="arrow" aria-hidden="true">↗</span></a></article>
-  <article class="access-card"><h3>Connect an issued account</h3><p>Use the provider/tenant identifier and trading-account credentials supplied by an organization explicitly integrated with ACG Trader.</p><a class="btn btn-dark" href="/terminal?acg_connect_prop=1">Connect authorized account <span class="arrow" aria-hidden="true">↗</span></a></article></div>
+  <div class="access-grid"><article class="access-card"><h3>ACG Funded users</h3><p>Sign in with the trading-account ID and password issued for your ACG Funded account. These are not your email, Google or banking credentials.</p><a class="btn btn-white" href="/login/funded">ACG Funded sign in <span class="arrow" aria-hidden="true">↗</span></a></article>
+  <article class="access-card"><h3>Connect an issued account</h3><p>Use the provider/tenant identifier and trading-account credentials supplied by an organization explicitly integrated with ACG Trader.</p><a class="btn btn-dark" href="/login/broker">Connect authorized account <span class="arrow" aria-hidden="true">↗</span></a></article></div>
   <p class="access-note">Never enter unrelated passwords on a trading-account screen. If you did not receive credentials from an authorized issuer, do not attempt account connection. <a href="/account-security.html">How account access works</a>.</p>
  </div></section>
  <section class="acg-faq" id="acg-faq" aria-labelledby="acg-faq-heading">
@@ -623,6 +624,6 @@ html{scroll-padding-top:80px}
   </div>
  </div>
 </footer>
-<script src="/acg-landing-motion.js?v=20261121-mobile-recovery1" defer></script>
+<script src="/acg-landing-motion.js?v=20261210-clean-routes" defer></script>
 </body>
 </html>

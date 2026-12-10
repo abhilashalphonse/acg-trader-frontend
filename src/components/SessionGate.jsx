@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import ACGStartupLoader from './ACGStartupLoader.jsx';
@@ -43,7 +43,7 @@ export default function SessionGate({ children }) {
   // The new marketing entry is isolated from the legacy ACG Funded gate.
   // The existing backend native auth endpoint resolves tenant by slug.
   const connectProp = typeof window !== 'undefined'
-    && new URLSearchParams(window.location.search).get('acg_connect_prop') === '1';
+    && (window.location.pathname === '/login/broker' || new URLSearchParams(window.location.search).get('acg_connect_prop') === '1');
   const configuredTenant = String(import.meta.env.VITE_ACG_TRADER_TENANT || 'acg-funded').trim();
   const fundedUrl = approvedFundedUrl(import.meta.env.VITE_ACG_FUNDED_URL || 'https://acgfunded.com');
   const [form, setForm] = useState({ tenant: '', login: '', password: '' });
@@ -51,6 +51,12 @@ export default function SessionGate({ children }) {
   const [submitting, setSubmitting] = useState(false);
   const [localError, setLocalError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    if (auth.authenticated && ['/login/funded','/login/broker'].includes(window.location.pathname)) {
+      window.history.replaceState(window.history.state, '', '/terminal');
+    }
+  }, [auth.authenticated]);
 
   if (auth.status === 'bootstrapping' || auth.status === 'authenticating') {
     return <ACGStartupLoader />;
@@ -102,7 +108,7 @@ export default function SessionGate({ children }) {
         >
           <nav aria-label="Account access navigation" className="mb-5 flex flex-wrap items-center justify-between gap-3 text-[12px] font-semibold text-[#b8b8bc]">
             <a href="/terminal" className="inline-flex min-h-11 items-center gap-1 hover:text-white">Back to charts <ArrowUpRight size={13} aria-hidden="true"/></a>
-            <a href="/?acg_auth=signin" className="inline-flex min-h-11 items-center hover:text-white">Personal account</a>
+            <a href="/login" className="inline-flex min-h-11 items-center hover:text-white">Personal account</a>
           </nav>
           <header>
             <img
@@ -172,7 +178,7 @@ export default function SessionGate({ children }) {
           {connectProp && (
             <p className="mt-4 text-center text-[12px] leading-5 text-[#8c8f96]">
               Have an ACG Funded trading account?{' '}
-              <a href="/terminal?acg_login=1" className="font-semibold text-[#e4e5e8] underline underline-offset-2 hover:text-white">
+              <a href="/login/funded" className="font-semibold text-[#e4e5e8] underline underline-offset-2 hover:text-white">
                 Use ACG Funded sign in
               </a>
             </p>
