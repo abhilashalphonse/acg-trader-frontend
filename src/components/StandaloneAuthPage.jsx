@@ -7,6 +7,31 @@ import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import { SupabaseBrowserAuth, supabaseOnboardingEnabled } from '../auth/supabase-browser.js';
 
 const isStrongEnough = password => typeof password === 'string' && password.length >= 12 && password.length <= 128;
+const DEMO_RETRY_CODES = new Set([
+  'PERSONAL_DEMO_LEDGER_UNAVAILABLE', 'PERSONAL_DEMO_UNAVAILABLE',
+  'IDENTITY_CONFIRMATION_UNAVAILABLE', 'NETWORK_ERROR', 'REQUEST_TIMEOUT',
+]);
+const AUTH_FAILURE_MESSAGES = {
+  signin: 'We couldn’t sign you in. Please try again.',
+  signup: 'We couldn’t create your account. Please try again.',
+  recover: 'We couldn’t send a recovery link. Please try again.',
+  reset: 'We couldn’t update your password. Please try again or request a new recovery link.',
+  callback: 'We couldn’t complete sign-in. Please start again.',
+  google: 'We couldn’t start Google sign-in. Please try again or sign in with email.',
+  setup: 'We couldn’t finish preparing your workspace. Please try again.',
+  signout: 'We couldn’t sign you out. Please try again.',
+};
+
+function authFailureMessage(error, action) {
+  if (error?.status === 429) return 'Too many attempts. Please wait a moment and try again.';
+  if (action === 'signin' && error?.code === 'invalid_credentials') return 'The email or password is incorrect.';
+  if (action === 'signin' && error?.code === 'email_not_confirmed') return 'Check your email and confirm your address before signing in.';
+  if (['signup', 'reset'].includes(action) && error?.code === 'weak_password') {
+    return 'Choose a stronger password with at least 12 characters.';
+  }
+  if (action === 'reset' && error?.code === 'same_password') return 'Choose a password you haven’t used on this account.';
+  return AUTH_FAILURE_MESSAGES[action];
+}
 
 function authMode() {
   return authModeForPath(window.location.pathname, window.location.search);
@@ -76,11 +101,7 @@ export default function StandaloneAuthPage() {
       await auth.loginPersonalDemo(token);
       navigateEntry('/terminal');
     } catch (nextError) {
-      if (['PERSONAL_DEMO_LEDGER_UNAVAILABLE', 'PERSONAL_DEMO_UNAVAILABLE',
-        'IDENTITY_CONFIRMATION_UNAVAILABLE', 'NETWORK_ERROR',
-        'REQUEST_TIMEOUT'].includes(nextError?.code)) {
-        setMode('setup');
-      }
+      if (DEMO_RETRY_CODES.has(nextError?.code)) setMode('setup');
       throw nextError;
     }
   };
@@ -109,9 +130,8 @@ export default function StandaloneAuthPage() {
         }
       } catch (nextError) {
         if (!active) return;
-        setError(nextError.message || 'Unable to complete authentication');
-        const retryable = ['PERSONAL_DEMO_LEDGER_UNAVAILABLE', 'PERSONAL_DEMO_UNAVAILABLE',
-          'IDENTITY_CONFIRMATION_UNAVAILABLE', 'NETWORK_ERROR', 'REQUEST_TIMEOUT'].includes(nextError?.code);
+        const retryable = DEMO_RETRY_CODES.has(nextError?.code);
+        setError(authFailureMessage(nextError, retryable ? 'setup' : 'callback'));
         setMode(retryable ? 'setup' : 'signin');
       } finally { if (active) setBusy(false); }
     };
@@ -122,13 +142,20 @@ export default function StandaloneAuthPage() {
   const handleSubmit = async event => {
     event.preventDefault();
     if (!enabled || busy) return;
+    if (mode === 'signup' && !isStrongEnough(password)) {
+      setError('Use a password of 12 to 128 characters.');
+      return;
+    }
+    if (mode === 'reset' && (!isStrongEnough(password) || password !== confirmation)) {
+      setError('Passwords must match and contain 12 to 128 characters.');
+      return;
+    }
     setBusy(true); setError('');
     try {
       if (mode === 'signin') {
         await browser.signInPassword(email, password);
         await startContext();
       } else if (mode === 'signup') {
-        if (!isStrongEnough(password)) throw new Error('Use a password of at least 12 characters.');
         const session = await browser.signUp(email, password);
         if (session) await startContext();
         else setMode('verify');
@@ -136,17 +163,19 @@ export default function StandaloneAuthPage() {
         await browser.recover(email);
         setMode('recovery-sent');
       } else if (mode === 'reset') {
-        if (!isStrongEnough(password) || password !== confirmation) throw new Error('Passwords must match and contain at least 12 characters.');
         await browser.changePassword(password);
         setMode('reset-complete');
       }
-    } catch (nextError) { setError(nextError.message || 'Authentication failed'); }
+    } catch (nextError) {
+      setError(authFailureMessage(nextError, DEMO_RETRY_CODES.has(nextError?.code) ? 'setup' : mode));
+    }
     finally { setBusy(false); }
   };
 
   const signOut = async () => {
     setBusy(true); setError('');
     try { await browser.signOut(); go('signin'); }
+    catch (nextError) { setError(authFailureMessage(nextError, 'signout')); }
     finally { setBusy(false); }
   };
 
@@ -223,7 +252,7 @@ export default function StandaloneAuthPage() {
                   onClick={async()=>{
                     setBusy(true);setError('');
                     try{await browser.signInGoogle();}
-                    catch(e){setError(e.message);setBusy(false);}
+                    catch(e){setError(authFailureMessage(e, 'google'));setBusy(false);}
                   }}>Continue with Google <ArrowUpRight size={15} aria-hidden="true"/></button>
               </>}
             </form>
@@ -255,7 +284,7 @@ export default function StandaloneAuthPage() {
             <div className="acg-auth-status-actions">
               <Button disabled={busy} onClick={async()=>{
                 setBusy(true);setError('');
-                try{await startContext();}catch(e){setError(e.message);}
+                try{await startContext();}catch(e){setError(authFailureMessage(e, 'setup'));}
                 finally{setBusy(false);}
               }}>{showBusy} Retry demo setup <ArrowRight size={16}/></Button>
               <Button secondary disabled={busy} onClick={()=>void signOut()}>Sign out</Button>

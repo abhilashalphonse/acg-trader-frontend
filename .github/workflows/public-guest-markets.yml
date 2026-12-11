@@ -6,8 +6,10 @@ on:
       - 'public/acg-landing-v6.html'
       - 'public/acg-cinema-hero.css'
       - 'src/components/StandaloneAuthPage*'
+      - 'src/auth/supabase-browser.js'
       - 'src/components/SessionGate.jsx'
       - 'tests/ui/public-entry-auth.mjs'
+      - 'tests/ui/standalone-auth-browser.mjs'
       - 'public/manifest.webmanifest'
       - 'public/icons/**'
       - 'src/styles/acg-pure-black.css'
@@ -49,6 +51,7 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.56.1
           node tests/ui/public-guest-workspace.mjs
           node tests/ui/public-entry-auth.mjs
+          node tests/ui/standalone-auth-browser.mjs
       - name: iPhone-sized WebKit browser acceptance (not installed iOS)
         run: |
           # 1.56 has a known reload-after-history navigation crash (upstream #37766).
@@ -56,6 +59,7 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.57.0
           npx playwright install --with-deps webkit
           ACG_TEST_WEBKIT=1 node tests/ui/public-entry-auth.mjs
+          ACG_TEST_WEBKIT=1 node tests/ui/standalone-auth-browser.mjs
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
