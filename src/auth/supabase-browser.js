@@ -48,7 +48,7 @@ function encode(bytes) {
 
 export class SupabaseBrowserAuth {
   constructor({ projectRef = SUPABASE_PROJECT_REF, publishableKey = SUPABASE_PUBLISHABLE_KEY,
-    fetchImpl = fetch, storage = globalThis.sessionStorage, cryptoImpl = globalThis.crypto,
+    fetchImpl = (...args) => globalThis.fetch(...args), storage = globalThis.sessionStorage, cryptoImpl = globalThis.crypto,
     location = globalThis.location, history = globalThis.history, now = Date.now, sessionCache = BROWSER_SESSION } = {}) {
     if (!/^[a-z0-9]{20}$/.test(projectRef) || !publishableKey.startsWith('sb_publishable_')) {
       throw new Error('ACG Trader Supabase public configuration is invalid');
