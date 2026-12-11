@@ -24,7 +24,7 @@ export function onboardingPreview(search = '') {
 
 function errorFrom(data, status) {
   const err = new Error(data?.msg || data?.error_description || data?.message || 'Authentication request failed');
-  err.code = data?.code || data?.error_code || data?.error || 'SUPABASE_AUTH_ERROR';
+  err.code = data?.error_code || data?.code || data?.error || 'SUPABASE_AUTH_ERROR';
   err.status = status;
   return err;
 }

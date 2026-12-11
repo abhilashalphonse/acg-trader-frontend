@@ -78,7 +78,9 @@ try {
       }
       if (url.searchParams.get('grant_type') === 'password') {
         assert.equal(body.email, email);
-        if (body.password !== password) return json({ code: 'invalid_credentials', message: privateError }, 400);
+        if (body.password !== password) {
+          return json({ code: 400, error_code: 'invalid_credentials', msg: privateError }, 400);
+        }
         return json(token);
       }
       if (url.searchParams.get('grant_type') === 'pkce') {
