@@ -22,7 +22,7 @@ try {
   const callback = origin + '/auth/callback';
   browser = mobile ? await webkit.launch() : await chromium.launch({ channel: 'chrome' });
   const context = await browser.newContext(mobile ? devices['iPhone 13'] : {});
-  const page = await context.newPage();
+  let page = await context.newPage();
   page.setDefaultTimeout(15000);
   const failures = [];
   let signupChallenge;
@@ -126,8 +126,36 @@ try {
     .or(page.getByRole('alert'));
   await signupResult.waitFor();
   assert.equal(await signupResult.textContent(), 'Check your email.');
+  const signupPage = page;
+  assert.deepEqual(await signupPage.evaluate(() => {
+    const flow = JSON.parse(localStorage.getItem('acg-trader-supabase-signup-pkce-v1'));
+    return Object.keys(flow).sort();
+  }), ['createdAt', 'kind', 'verifier']);
+
+  const separateBrowser = await browser.newContext();
+  try {
+    const otherPage = await separateBrowser.newPage();
+    const providerRequests = [];
+    await otherPage.route(provider + '/**', route => {
+      providerRequests.push(route.request().method());
+      return route.abort();
+    });
+    await otherPage.goto(origin + '/auth/callback?code=confirmation-from-another-browser', { waitUntil: 'domcontentloaded' });
+    await otherPage.getByText('This link can’t sign you in here. If your email is confirmed, log in with your password.').waitFor();
+    assert.deepEqual(providerRequests, []);
+    assert.equal(new URL(otherPage.url()).search, '');
+  } finally { await separateBrowser.close(); }
+
+  page = await context.newPage();
+  page.setDefaultTimeout(15000);
   await open('/auth/callback?code=fixture-signup-code');
   await assertTerminal();
+  assert.equal(await signupPage.evaluate(() => localStorage.getItem('acg-trader-supabase-signup-pkce-v1')), null);
+  await signupPage.close();
+
+  await open('/auth/callback#error_code=otp_expired&error_description=private-provider-message');
+  await page.getByText('This link expired or was already used. If your email is confirmed, log in with your password.').waitFor();
+  assert.equal(new URL(page.url()).hash, '');
 
   await open('/login');
   await fillCredentials('wrong-password');

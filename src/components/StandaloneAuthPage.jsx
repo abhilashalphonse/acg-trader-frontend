@@ -24,6 +24,12 @@ const AUTH_FAILURE_MESSAGES = {
 
 function authFailureMessage(error, action) {
   if (error?.status === 429) return 'Too many attempts. Please wait a moment and try again.';
+  if (action === 'callback' && error?.code === 'AUTH_LINK_SESSION_MISSING') {
+    return 'This link can’t sign you in here. If your email is confirmed, log in with your password.';
+  }
+  if (action === 'callback' && ['AUTH_LINK_EXPIRED', 'otp_expired', 'flow_state_expired', 'flow_state_not_found'].includes(error?.code)) {
+    return 'This link expired or was already used. If your email is confirmed, log in with your password.';
+  }
   if (action === 'signin' && error?.code === 'invalid_credentials') return 'The email or password is incorrect.';
   if (action === 'signin' && error?.code === 'email_not_confirmed') return 'Check your email and confirm your address before signing in.';
   if (['signup', 'reset'].includes(action) && error?.code === 'weak_password') {
@@ -267,7 +273,7 @@ export default function StandaloneAuthPage() {
             <p className="acg-auth-panel-eyebrow">ACG TRADER / ACCOUNT ACCESS</p>
             <h2>{mode==='verify'?'Check your email.':mode==='recovery-sent'?'Check your inbox.':'Password updated.'}</h2>
             <p>{mode==='verify'
-              ?'Follow the verification link, then sign in. We’ll prepare your $100,000 virtual ACG Trader demo after email confirmation.'
+              ?'Open the verification link in this browser to sign in and set up your $100,000 virtual demo. If you confirm your email in a different browser or on another device, log in with your password.'
               :mode==='recovery-sent'?'If an account exists, you will receive a password recovery link.'
                 :'Your password has been updated. Sign in to continue.'}</p>
             <div className="acg-auth-status-actions">
