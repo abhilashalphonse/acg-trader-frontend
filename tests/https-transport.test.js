@@ -25,7 +25,7 @@ test('real HTTP listener redirects custom-domain HTTP while preserving healthy H
   const port = reservation.address().port;
   await new Promise((resolve, reject) => reservation.close(err => err ? reject(err) : resolve()));
   const child = spawn(process.execPath, ['server.mjs'], {
-    cwd: new URL('../', import.meta.url).pathname,
+    cwd: new URL('../', import.meta.url),
     env: { ...process.env, PORT: String(port) },
     stdio: 'ignore'
   });

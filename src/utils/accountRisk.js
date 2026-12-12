@@ -7,6 +7,27 @@ function finiteNumber(value, fallback = null) {
   return Number.isFinite(numeric) ? numeric : fallback;
 }
 
+export function readInstantRiskSummary(account) {
+  const limits = account.instantRisk;
+  const equity = finiteNumber(account.equity);
+  const dailyStart = finiteNumber(account.dailyStartEquity);
+  const floatingPnl = finiteNumber(account.floatingPnl);
+  const floor = finiteNumber(limits?.permanentFloor);
+  const dailyLimit = finiteNumber(limits?.dailyLossLimit);
+  const floatingLimit = finiteNumber(limits?.floatingLossLimit);
+  const paused = Boolean(account.riskDayKey && limits?.dailyPausedRiskDayKey === account.riskDayKey);
+  const live = account.valuationStatus === 'LIVE' && account.complete !== false && account.riskProcessingState === 'RESOLVED';
+  return {
+    paused,
+    floor,
+    dailyLimit,
+    floatingLimit,
+    drawdownRoom: live && equity !== null && floor !== null ? Math.max(0, equity - floor) : null,
+    dailyLoss: live && dailyStart !== null && equity !== null ? Math.max(0, dailyStart - equity) : null,
+    floatingLoss: live && floatingPnl !== null ? Math.max(0, -floatingPnl) : null,
+  };
+}
+
 export function calculateAccountRiskSummary(account, plannedRisk = 0) {
   const initialBalance = finiteNumber(account?.initialBalance, 0);
   const equity = finiteNumber(account?.equity, initialBalance);

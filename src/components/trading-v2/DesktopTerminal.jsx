@@ -60,7 +60,8 @@ import PositionsPanel from './PositionsPanel.jsx';
 import InstrumentAvatar from './InstrumentAvatar.jsx';
 import acgNavbarGradientA from '../../assets/acg-navbar-gradient-a.svg?no-inline';
 import IndicatorManager from './IndicatorManager.jsx';
-import { accountStatusLabel, accountTypeBadge } from '../../utils/accountPresentation.js';
+import PropRiskStrip from './PropRiskStrip.jsx';
+import { accountStatusLabel, accountTypeBadge, isInstantAccount } from '../../utils/accountPresentation.js';
 import { formatInstrumentPrice } from '../../utils/instrumentFormatting.js';
 import { marketApi } from '../../api/market.js';
 import { normalizeProtectionPrice } from '../../utils/tradingCommandNormalization.js';
@@ -1464,7 +1465,7 @@ export default function DesktopTerminal({
           </div>}
         </div>
       </header>
-
+      {isInstantAccount(account) && <PropRiskStrip account={account} compact />}
 
       <div className="min-h-0 flex-1">
         <div

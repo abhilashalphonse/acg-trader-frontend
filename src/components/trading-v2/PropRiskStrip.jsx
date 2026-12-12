@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Activity, ShieldAlert, Target, TrendingDown } from 'lucide-react';
-import { calculateAccountRiskSummary } from '../../utils/accountRisk.js';
-import { accountLimitsUnavailableCopy, accountRiskTitle, isMasterAccount } from '../../utils/accountPresentation.js';
+import { calculateAccountRiskSummary, readInstantRiskSummary } from '../../utils/accountRisk.js';
+import { accountLimitsUnavailableCopy, accountRiskTitle, isInstantAccount, isMasterAccount } from '../../utils/accountPresentation.js';
 import { deriveAccountCapabilities } from '../../utils/accountCapabilities.js';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -56,6 +56,27 @@ export default function PropRiskStrip({ account, plannedRisk = 0, compact = fals
       ? `${marginLevel.toFixed(1)}%`
       : '—';
   const stopOutText = `${Number(capabilities.marginStopOutLevelPercent || 50).toFixed(0)}%`;
+
+  if (isInstantAccount(account)) {
+    const instant = readInstantRiskSummary(account);
+    const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency, maximumFractionDigits: 2 });
+    const show = value => value === null ? '—' : formatter.format(value);
+    return (
+      <section aria-label="Instant trading limits" className={`border-y border-white/[0.06] bg-[#0d0d10] ${compact ? 'px-2 py-1' : 'px-3 py-2.5'}`}>
+        <div className="flex flex-wrap justify-between gap-1 text-[9px] text-[#A0A0A6]">
+          <strong className="text-[#E6EDF3]">Instant trading limits</strong>
+          {account.status === 'ACTIVE' && instant.paused && <span className="text-[#E7BD58]">Daily pause until 00:00 UTC</span>}
+          {account.riskPolicy?.maxMarginUsagePercent && <span>Margin ceiling {account.riskPolicy.maxMarginUsagePercent}%</span>}
+          {instant.drawdownRoom === null && <span>Live risk data pending</span>}
+        </div>
+        <div className="mt-1.5 grid grid-cols-3 gap-2">
+          <HealthStat label={'Trailing floor · ' + show(instant.floor)} value={show(instant.drawdownRoom) + ' room'} />
+          <HealthStat label="Daily loss" value={show(instant.dailyLoss) + ' / ' + show(instant.dailyLimit)} />
+          <HealthStat label="Floating loss" value={show(instant.floatingLoss) + ' / ' + show(instant.floatingLimit)} />
+        </div>
+      </section>
+    );
+  }
 
   if (!hasChallengeRules) {
     if (compact) {

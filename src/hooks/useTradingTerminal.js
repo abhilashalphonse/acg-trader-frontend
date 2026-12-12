@@ -134,6 +134,7 @@ function normalizeAccount(account, valuation) {
   const policy = account?.riskPolicy || {};
   const presentation = accountValuationPresentation(account, valuation);
   return {
+    instantRisk: account?.instantRisk ?? null,
     id: account?.id || null, accountCode: account?.accountCode || null, accountType: account?.accountType || null, currency: account?.currency || 'USD', status: account?.status || 'UNKNOWN', tradingEnabled: account?.tradingEnabled === true, leverage: account?.leverage || null,
     initialBalance: nullableNumber(durable.initialBalance), balance: presentation.balance, equity: presentation.equity, floatingPnl: presentation.floatingPnl, margin: presentation.usedMargin, usedMargin: presentation.usedMargin, freeMargin: presentation.freeMargin, marginLevel: presentation.marginLevel, dailyStartEquity: nullableNumber(durable.dailyStartEquity), realizedPnlToday: nullableNumber(durable.realizedPnlToday), valuationStatus: presentation.valuationStatus, complete: presentation.complete, valuationCoherent: presentation.valuationCoherent, staleSymbols: presentation.staleSymbols,
     dailyLossLimit: numberOr(policy?.dailyLoss?.limit), dailyLossReference: policy?.dailyLoss?.reference || 'DAILY_START_EQUITY', maxLossLimit: numberOr(policy?.maxLoss?.limit), maxLossReference: policy?.maxLoss?.reference || 'INITIAL_BALANCE', profitTarget: numberOr(policy?.profitTarget), riskPolicy: policy, challenge: account?.challenge || {}, tradingPermissions: normalizeTradingPermissions(account?.tradingPermissions), capabilities: account?.capabilities || {}, marginStopOut: account?.marginStopOut || { state: account?.marginStopOutState || 'NONE', episodeId: account?.marginStopOutEpisodeId || null }, riskProcessingState: account?.riskProcessingState || 'RESOLVED', riskUnresolvedReason: account?.riskUnresolvedReason || null, financialRevision: Number(account?.financialRevision || 0), fundedAccountId: account?.challenge?.fundedAccountId || account?.fundedAccountId || null, riskDayKey: account?.riskDayKey || null, riskTimezone: account?.riskTimezone || 'UTC',
@@ -168,7 +169,7 @@ function normalizeGrantAccount(grant) {
     profitTarget: 0,
     riskPolicy: {},
     tradingPermissions: normalizeTradingPermissions(grant?.tradingPermissions),
-    capabilities: {},
+    capabilities: grant.commercialProduct ? { commercialProduct: grant.commercialProduct } : {},
     marginStopOut: { state: 'NONE', episodeId: null },
     riskProcessingState: 'RESOLVED',
     riskUnresolvedReason: null,

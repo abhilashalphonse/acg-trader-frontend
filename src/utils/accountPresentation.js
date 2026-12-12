@@ -1,8 +1,12 @@
+export function isInstantAccount(account) {
+  return account?.capabilities?.commercialProduct === 'ACG_INSTANT' || account?.commercialProduct === 'ACG_INSTANT';
+}
+
 export function accountTypeKey(account) {
   if (!account) return 'UNKNOWN';
   const raw = String(account?.accountType || account?.mode || '').trim().toUpperCase();
   if (raw === 'DEMO') return 'TRIAL';
-  if (raw === 'FUNDED') return 'MASTER';
+  if (raw === 'FUNDED') return isInstantAccount(account) ? 'INSTANT' : 'MASTER';
   if (raw === 'CHALLENGE') return 'CHALLENGE';
   return 'UNKNOWN';
 }
@@ -11,6 +15,7 @@ export function accountTypeLabel(account) {
   const type = accountTypeKey(account);
   if (type === 'TRIAL') return 'Trial Account';
   if (type === 'MASTER') return 'Master Account';
+  if (type === 'INSTANT') return 'Instant Account';
   if (type === 'CHALLENGE') return 'Challenge Account';
   return 'Trading Account';
 }
@@ -24,6 +29,7 @@ export function accountRiskTitle(account) {
   const type = accountTypeKey(account);
   if (type === 'TRIAL') return 'Trial Risk';
   if (type === 'MASTER') return 'Master Risk';
+  if (type === 'INSTANT') return 'Instant Trading Limits';
   if (type === 'CHALLENGE') return 'Challenge Risk';
   return 'Account Risk';
 }
