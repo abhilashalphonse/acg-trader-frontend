@@ -79,6 +79,21 @@ test('new exposure is allowed only with live account and executable market', () 
 });
 
 
+test('the authoritative Instant daily pause blocks new exposure until the backend advances the risk day', () => {
+  const account = {
+    id: 'instant-1', status: 'ACTIVE', tradingEnabled: true, valuationStatus: 'LIVE',
+    capabilities: { commercialProduct: 'ACG_INSTANT' },
+    riskDayKey: '2026-12-13', instantRisk: { dailyPausedRiskDayKey: '2026-12-13' },
+  };
+  const input = {
+    account, connectionStatus: 'ready',
+    market: { symbol: 'BTCUSD', bid: '64990', ask: '65000', sessionOpen: true, marketState: 'LIVE' },
+  };
+  assert.equal(exposureAvailability(input).code, 'INSTANT_DAILY_LOSS_PAUSED');
+  assert.equal(exposureAvailability({ ...input, account: { ...account, riskDayKey: '2026-12-14' } }).allowed, true);
+  assert.equal(exposureAvailability({ ...input, account: { ...account, capabilities: {} } }).allowed, true);
+});
+
 test('position protection preview calculates buy and sell P&L from contract size', () => {
   const btc = { pnlCurrency: 'USD', quoteCurrency: 'USD', contractSize: 1, pipSize: 0.01, tickSize: 0.01 };
   assert.equal(estimatePositionPnlAtPrice({ side: 'BUY', entry: 80000, volume: 0.5 }, 80100, btc), 50);

@@ -65,7 +65,7 @@ export default function PropRiskStrip({ account, plannedRisk = 0, compact = fals
       <section aria-label="Instant trading limits" className={`border-y border-white/[0.06] bg-[#0d0d10] ${compact ? 'px-2 py-1' : 'px-3 py-2.5'}`}>
         <div className="flex flex-wrap justify-between gap-1 text-[9px] text-[#A0A0A6]">
           <strong className="text-[#E6EDF3]">Instant trading limits</strong>
-          {account.status === 'ACTIVE' && instant.paused && <span className="text-[#E7BD58]">Daily pause until 00:00 UTC</span>}
+          {account.status === 'ACTIVE' && instant.paused && <span role="status" className="text-[#E7BD58]">Daily pause until 00:00 UTC</span>}
           {account.riskPolicy?.maxMarginUsagePercent && <span>Margin ceiling {account.riskPolicy.maxMarginUsagePercent}%</span>}
           {instant.drawdownRoom === null && <span>Live risk data pending</span>}
         </div>

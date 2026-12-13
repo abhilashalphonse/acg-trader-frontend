@@ -1,4 +1,5 @@
 // Owner-audit-only V4 desktop header presentation. No execution or market-data decisions.
+import { isInstantAccount } from './accountPresentation.js';
 export function v4HeaderMarketStatus(market) {
   const state=String(market?.marketState||'').toUpperCase();
   if(market?.sessionOpen===false || state==='CLOSED')return 'closed';
@@ -26,6 +27,7 @@ export function v4HeaderAccountLabel(account){
 
 /** Presentation-only account kind: backend and legacy account rules stay unchanged. */
 export function v4HeaderAccountType(account) {
+  if (isInstantAccount(account)) return 'Instant';
   const raw=String(account?.accountType||account?.mode||account?.type||'').trim().toUpperCase();
   if(raw==='TRIAL'||raw==='DEMO')return 'Trial';
   if(raw==='CHALLENGE')return 'Challenge';

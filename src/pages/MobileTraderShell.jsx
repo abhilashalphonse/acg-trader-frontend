@@ -26,6 +26,8 @@ import { createIndicator, INDICATOR_LIBRARY } from '../utils/indicators.js';
 import { calculateRiskOrderSizing, defaultPlannerStopDistance, estimateLossAtStopWithCosts, estimateStopRisk, evaluateRiskToolSetup } from '../utils/tradingRisk.js';
 import { resolveExecutionPreview } from '../utils/executionPricing.js';
 import { exposureAvailability } from '../utils/exposureAvailability.js';
+import { isInstantAccount } from '../utils/accountPresentation.js';
+import { readInstantRiskSummary } from '../utils/accountRisk.js';
 import {
   normalizePriceToTick,
   normalizeProtectionPrice,
@@ -1282,6 +1284,9 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
         onOpenTrades={() => setOverlay('trades')}
         onOpenAccount={() => setOverlay('account')}
       />}
+      {!readOnly && account?.status === 'ACTIVE' && isInstantAccount(account) && readInstantRiskSummary(account).paused && (
+        <div className="shrink-0"><PropRiskStrip account={account} compact /></div>
+      )}
       <div className={`acg-mobile-reference-content flex min-h-0 flex-1 flex-col ${mobileAudit ? 'px-0 pt-0' : 'px-2 pt-[10px]'}`}>
         <div className="acg-mobile-reference-chart-wrap min-h-0 flex-1">
           <MarketPanel onCheckStatus={checkAuditStatus} onBreakEven={movePositionToBreakEven} onSetTrailing={setPositionTrailing} mobileTradeSelection={auditChartSelection} onMobileManagementChange={mobileAudit ? setAuditManagement : undefined} managementDisabled={readOnly || trading.commandState.pending || trading.commandState.uncertain} onMovePending={movePendingOnChart} onCancelPositionProtection={cancelPositionProtection} onChartReadout={mobileAudit ? setMobileChartReadout : undefined} market={market} tick={tick} timeframe={timeframe} setTimeframe={setTimeframe} chartMode={chartMode} setChartMode={setChartMode} selectedTool={selectedTool} setSelectedTool={setSelectedTool} favorite={favorite} setFavorite={setFavorite} fullscreen={chartFocus} onFullscreen={enterChartFocus} tradePlan={canonicalTradePlan} tradePlanLots={tradePlanLots} accountCurrency={account.currency} account={mobileAudit ? auditAccount : account} riskPercent={riskPercent} onCreateRiskOrder={createPlanFromRiskTool} onTradePlanChange={updatePlan} positions={positions} pendingOrders={pendingOrders} onModifyPending={modifyPendingOrder} onCancelPending={cancelPendingOrder} onUpdatePosition={updatePosition} onRemovePositionProtection={mobileAudit ? (id, field) => updatePosition(id, {[field]:null}) : removePositionProtectionFromChart} onRequestPositionProtection={mobileAudit ? (id, field, value) => value == null ? beginPositionProtection(field, id) : requestPositionProtectionChange(id, field, value) : requestPositionProtectionChange} onClosePosition={closePosition} historicalPosition={historicalChartContext} onClearHistoricalPosition={() => setHistoricalChartContext(null)} selectedPositionId={selectedOpenPositionId} onSelectPosition={selectOpenPosition} positionProtectionDraft={positionProtectionDraft} onPositionProtectionDraftChange={updatePositionProtectionDraft} onSelectInstrument={() => setOverlay('markets')} onIndicators={() => setOverlay('indicators')} indicators={indicators} showInstrumentHeader={false} compactMobileToolbar auditMobile={mobileAudit} fillAvailableHeight agentDrawingPort={splitAi&&!positionProtectionDraft&&!auditManagement?agentDrawingPort:null} />
