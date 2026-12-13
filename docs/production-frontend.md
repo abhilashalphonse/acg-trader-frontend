@@ -8,3 +8,5 @@
 4. Record the result in the release handoff. Run an authorized browser smoke on the public hostname. Check the signed-in Funded-to-Trader handoff, the HTTP 101 upgrade on the production WebSocket, and live prices. Keep this verification charge-free.
 
 A correct deployment target, matching public asset, and working customer flow are required for acceptance. If rollback is needed, select the recorded prior successful Pages production deployment and verify the restored public assets and customer flow. Backend or data recovery follows the separate OVH procedure.
+
+Retain the deployment URL, verification output and the browser smoke result with the release. Preview and fallback URLs are tracked separately in the infrastructure dependency audit.
