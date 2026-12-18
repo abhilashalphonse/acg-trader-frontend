@@ -45,7 +45,6 @@ import './desktop/DesktopTerminalDensityV6.css';
 import './desktop/TerminalIconographyV6.css';
 import './desktop/TerminalAccountButtonV6.css';
 import './desktop/TerminalNavbarCompactV6.css';
-import './desktop/TerminalIndicatorsCompactV6.css';
 import DesktopPositionManager from './desktop/DesktopPositionManager.jsx';
 import DesktopMultiChart from './desktop/DesktopMultiChart.jsx';
 import DesktopTradeReview from './desktop/DesktopTradeReview.jsx';
@@ -60,7 +59,8 @@ import PositionsPanel from './PositionsPanel.jsx';
 import InstrumentAvatar from './InstrumentAvatar.jsx';
 import acgNavbarGradientA from '../../assets/acg-navbar-gradient-a.svg?no-inline';
 import IndicatorManager from './IndicatorManager.jsx';
-import { accountStatusLabel, accountTypeBadge } from '../../utils/accountPresentation.js';
+import PropRiskStrip from './PropRiskStrip.jsx';
+import { accountStatusLabel, accountTypeBadge, isInstantAccount } from '../../utils/accountPresentation.js';
 import { formatInstrumentPrice } from '../../utils/instrumentFormatting.js';
 import { marketApi } from '../../api/market.js';
 import { normalizeProtectionPrice } from '../../utils/tradingCommandNormalization.js';
@@ -1293,10 +1293,7 @@ export default function DesktopTerminal({
                 setIndicatorFocusId(null); setObjectManagerOpen(false); v4Toggle('indicators',setIndicatorPanelOpen);
               }} className={indicatorPanelOpen ? "flex h-7 items-center gap-1.5 rounded-md border border-[#C9CDD2]/60 bg-[#222427] px-2.5 text-[8px] font-semibold text-[#f1f4f6]" : "flex h-7 items-center gap-1.5 rounded-md border border-white/[0.06] px-2.5 text-[8px] font-semibold text-[#8996a1] hover:text-white"} title="Indicators"><Sigma className="acg-v4-header-indicator-icon" size={18} strokeWidth={1.65} aria-hidden="true"/><span className="acg-v4-header-tool-label">Indicators</span>{indicators.length > 0 && <span className="acg-v4-header-indicator-count grid min-w-3 place-items-center rounded bg-[#181b20] px-1 text-[6px] text-[#aab5bf]">{indicators.length}</span>}<ChevronDown className="acg-v4-header-tool-chevron" size={10}/></button>
               {v4IsOpen('indicators',indicatorPanelOpen) && (
-                <div data-v4-header-menu={V4_DESKTOP_EXECUTION_ENABLED ? 'indicators' : undefined} className="acg-motion-popover absolute right-0 top-8 z-[110] w-[390px] max-h-[min(680px,calc(100dvh-150px))] overflow-y-auto rounded-lg border border-white/[0.10] bg-[#09090B]/98 p-3 shadow-[0_24px_70px_rgba(0,0,0,.68)] backdrop-blur-xl [scrollbar-width:thin]">
-                  <div className="mb-3 flex items-center justify-between border-b border-white/[0.07] pb-2.5"><div><strong className="block text-[11px] text-[#EDF3F7]">Indicators</strong><span className="mt-0.5 block text-[8px] text-[#687D91]">Active chart · {activeSymbol} · {activeChartTimeframe}</span></div><button type="button" onClick={() => { setIndicatorPanelOpen(false); v4Close(); }} className="grid size-7 place-items-center rounded text-[#7D91A4] hover:bg-white/[0.04] hover:text-white"><X size={13}/></button></div>
-                  <IndicatorManager desktop applied={indicators} favorites={indicatorFavorites} onAdd={onAddIndicator} onRemove={onRemoveIndicator} onToggleVisible={onToggleIndicator} onUpdate={onUpdateIndicator} onToggleFavorite={onToggleIndicatorFavorite} focusInstanceId={indicatorFocusId} onClearFocus={() => setIndicatorFocusId(null)}/>
-                </div>
+                <IndicatorManager popup onClose={() => { setIndicatorPanelOpen(false); v4Close(); }} applied={indicators} favorites={indicatorFavorites} onAdd={onAddIndicator} onRemove={onRemoveIndicator} onToggleVisible={onToggleIndicator} onUpdate={onUpdateIndicator} onToggleFavorite={onToggleIndicatorFavorite} focusInstanceId={indicatorFocusId} onClearFocus={() => setIndicatorFocusId(null)}/>
               )}
             </div>
             {V4_DESKTOP_EXECUTION_ENABLED && <span className="acg-v4-header-divider" aria-hidden="true"/>}
@@ -1464,7 +1461,7 @@ export default function DesktopTerminal({
           </div>}
         </div>
       </header>
-
+      {isInstantAccount(account) && <PropRiskStrip account={account} compact />}
 
       <div className="min-h-0 flex-1">
         <div

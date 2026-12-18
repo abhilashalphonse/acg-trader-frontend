@@ -1,6 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateAccountRiskSummary } from '../src/utils/accountRisk.js';
+import { calculateAccountRiskSummary, readInstantRiskSummary } from '../src/utils/accountRisk.js';
+import { accountTypeKey } from '../src/utils/accountPresentation.js';
+
+test('Instant displays the authoritative trailing floor and UTC pause without inventing stale values', () => {
+  const account = {
+    accountType: 'FUNDED', capabilities: { commercialProduct: 'ACG_INSTANT' },
+    valuationStatus: 'LIVE', complete: true, riskProcessingState: 'RESOLVED',
+    riskDayKey: '2026-12-12', dailyStartEquity: 5200, equity: 5050, floatingPnl: -35,
+    instantRisk: { permanentFloor: '4920', dailyLossLimit: '150', floatingLossLimit: '150', dailyPausedRiskDayKey: '2026-12-12' },
+  };
+  assert.equal(accountTypeKey(account), 'INSTANT');
+  assert.equal(accountTypeKey({ accountType: 'FUNDED' }), 'MASTER');
+  assert.deepEqual(readInstantRiskSummary(account), {
+    paused: true, floor: 4920, dailyLimit: 150, floatingLimit: 150, drawdownRoom: 130, dailyLoss: 150, floatingLoss: 35,
+  });
+  const stale = readInstantRiskSummary({ ...account, valuationStatus: 'STALE', riskDayKey: '2026-12-13' });
+  assert.equal(stale.paused, false);
+  assert.equal(stale.dailyLoss, null);
+  assert.equal(stale.drawdownRoom, null);
+  assert.equal(stale.floatingLoss, null);
+});
 
 const account = {
   initialBalance: 100000,

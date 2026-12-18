@@ -22,6 +22,7 @@ function marketGroup(item, auditMobile = false) {
 
   const assetClass = String(item?.assetClass || '').toUpperCase();
   if (assetClass === 'FOREX') return 'Forex';
+  if (assetClass === 'INDEX' || assetClass === 'INDICES') return 'Indices';
   if (assetClass === 'METAL') return 'Metals';
   if (assetClass === 'EQUITY' || (auditMobile && ['STOCK','STOCKS'].includes(assetClass))) return 'Stocks';
   if (assetClass === 'CRYPTO') return 'Crypto';
@@ -29,7 +30,7 @@ function marketGroup(item, auditMobile = false) {
   return 'Other';
 }
 
-const GROUPS = ['All', 'Forex', 'Metals', 'Commodities', 'Stocks', 'Crypto'];
+const GROUPS = ['All', 'Forex', 'Metals', 'Indices', 'Commodities', 'Stocks', 'Crypto'];
 
 function finiteValue(...values) {
   for (const value of values) {
@@ -92,7 +93,6 @@ export default function MobileInstrumentSheet({
     () => markets.filter(item => (
       isIndiaMarketVisible(item)
       && item?.marketDataAvailable !== false
-      && String(item?.assetClass || '').toUpperCase() !== 'INDEX'
     )),
     [markets],
   );

@@ -31,6 +31,7 @@ test('V4 single-row account kind preserves literal TRIAL, CHALLENGE and MASTER v
  assert.equal(v4HeaderAccountType({accountType:'CHALLENGE'}),'Challenge');
  assert.equal(v4HeaderAccountType({accountType:'MASTER'}),'Master');
  assert.equal(v4HeaderAccountType({accountType:'FUNDED'}),'Master');
+ assert.equal(v4HeaderAccountType({accountType:'FUNDED',capabilities:{commercialProduct:'ACG_INSTANT'}}),'Instant');
  assert.equal(v4HeaderAccountType({mode:'TRIAL'}),'Trial');
  assert.equal(v4HeaderAccountType({accountType:'UNRECOGNIZED'}),'Account');
 });

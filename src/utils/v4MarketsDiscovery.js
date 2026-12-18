@@ -48,8 +48,7 @@ export function selectV4Markets({markets=[],category:selected='forex',commodityV
   const q=search.trim().toLowerCase().replaceAll('/','');
   let rows=markets.filter(item=>item?.marketDataAvailable!==false);
   if(q){
-    // Search discovers the entire instrument catalog, including indices
-    // which do not have a standalone V4 navigation category.
+    // Search the released catalog across categories.
     rows=rows.filter(item=>searchable(item).replaceAll('/','').includes(q));
   } else {
     if(selected==='favorites'){

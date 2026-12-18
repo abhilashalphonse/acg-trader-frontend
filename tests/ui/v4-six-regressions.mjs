@@ -46,7 +46,7 @@ try{
  eq(await markets.getByRole('button',{name:'Commodities',exact:true}).count(),1);
  eq(await markets.getByRole('button',{name:'Stocks',exact:true}).count(),1);
  eq(await markets.getByRole('button',{name:'Crypto',exact:true}).count(),1);
- eq(await markets.getByRole('button',{name:'Indices',exact:true}).count(),0,'Indices no longer occupy category row');
+ eq(await markets.getByRole('button',{name:'Indices',exact:true}).count(),1,'Indices have a dedicated category');
  eq(await markets.getByRole('button',{name:'India',exact:true}).count(),0,'India is a Stocks subcategory, not a main tab');
  eq(await markets.getByRole('button',{name:'Watchlist',exact:true}).count(),0,'no separate Watchlist tab');
  eq(await markets.getByText('Popular markets',{exact:true}).count(),0,'repeated Popular markets section removed');
@@ -105,7 +105,7 @@ try{
    });
    ok(geom.scroll<=geom.width+1,`Market panel does not overflow ${width}px dock`);
    ok(geom.navScroll<=geom.navWidth+1,`Category navigation does not scroll or clip at ${width}px`);
-   eq(geom.tabs.length,5,`Favorite star plus four market categories render at ${width}px`);
+   eq(geom.tabs.length,6,`Favorite star plus five market categories render at ${width}px`);
    ok(geom.tabs.every(t=>t.visibleText),`All category labels fit their buttons at ${width}px`);
    ok(geom.tabs.every(t=>t.left>=geom.nav.left-1&&t.right<=geom.nav.right+1),
       `Category buttons stay fully within navigation at ${width}px`);

@@ -1,4 +1,6 @@
 import { accountExposureState } from './accountCapabilities.js';
+import { isInstantAccount } from './accountPresentation.js';
+import { readInstantRiskSummary } from './accountRisk.js';
 
 export function exposureAvailability({ account, connectionStatus, market, commandState } = {}) {
   if (commandState?.accountSwitching) return { allowed: false, code: 'ACCOUNT_SWITCHING', reason: commandState?.accountSwitchError || 'Switching account — loading valuation, positions, orders, history and risk state' };
@@ -7,6 +9,10 @@ export function exposureAvailability({ account, connectionStatus, market, comman
   if (!account?.id) return { allowed: false, code: 'ACCOUNT_LOADING', reason: 'Trading account is still loading' };
   if (String(account.status || '').toUpperCase() !== 'ACTIVE') return { allowed: false, code: 'ACCOUNT_NOT_ACTIVE', reason: `Account is ${String(account.status || 'unavailable').toLowerCase()}` };
   if (account.tradingEnabled !== true) return { allowed: false, code: 'ACCOUNT_TRADING_DISABLED', reason: 'Trading is paused for this account' };
+
+  if (isInstantAccount(account) && readInstantRiskSummary(account).paused) {
+    return { allowed: false, code: 'INSTANT_DAILY_LOSS_PAUSED', reason: 'New trades paused until 00:00 UTC.' };
+  }
 
   const accountState = accountExposureState(account);
   if (!accountState.allowed) return accountState;

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import DesktopTerminal from '../../src/components/trading-v2/DesktopTerminal.jsx';
+import PropRiskStrip from '../../src/components/trading-v2/PropRiskStrip.jsx';
 import AppErrorBoundary from '../../src/components/AppErrorBoundary.jsx';
 import { AuthContext } from '../../src/auth/AuthProvider.jsx';
 import { TradingContext } from '../../src/store/TradingProvider.jsx';
@@ -14,12 +15,23 @@ const market = {
   tickSize:0.01,pipSize:0.01,volumeStep:0.01,minVolume:0.01,maxVolume:2,
   contractSize:1,quoteCurrency:'USD',pnlCurrency:'USD',leverage:2
 };
-const account = {
+const params = new URLSearchParams(window.location.search);
+const baseAccount = {
   id:'fixture-account',accountCode:'FIXTURE-ONLY',accountType:'DEMO',status:'ACTIVE',
   currency:'USD',balance:100000,equity:100000,freeMargin:100000,margin:0,
   floatingPnl:0,valuationStatus:'LIVE',leverage:2,tradingEnabled:true,
   capabilities:{},tradingPermissions:{},riskPolicy:{},challenge:{}
 };
+const account = params.get('instant') === '1' ? {
+  ...baseAccount, accountType: 'FUNDED', accountCode: 'INSTANT-FIXTURE', initialBalance: 5000,
+  balance: 5080, equity: 5050, floatingPnl: -30, dailyStartEquity: 5200,
+  freeMargin: 4950, usedMargin: 100, leverage: 50, riskProcessingState: 'RESOLVED',
+  capabilities: { commercialProduct: 'ACG_INSTANT' }, riskPolicy: { maxMarginUsagePercent: '50' },
+  riskDayKey: '2026-12-12', instantRisk: {
+    originalAllocation: '5000', permanentFloor: '4920', dailyLossLimit: '150', floatingLossLimit: '150',
+    dailyPausedRiskDayKey: '2026-12-12',
+  },
+} : baseAccount;
 const noop = () => {};
 const props = {
   market, tick:{symbol:'BTCUSD',bid:market.bid,ask:market.ask},markets:[market],
@@ -50,7 +62,7 @@ createRoot(document.getElementById('root'),{
   ? <AppErrorBoundary><IntentionallyBrokenDesktop/></AppErrorBoundary>
   : <AuthContext.Provider value={{authenticated:true,accessToken:null,principal:null,logout:noop}}>
     <TradingContext.Provider value={{market:{candlesByKey:{}},connection:{status:'ready'},subscribeMarket:()=>noop}}>
-      <DesktopTerminal {...props}/>
+      {params.get('layout') === 'mobile' ? <PropRiskStrip account={account} embedded /> : <DesktopTerminal {...props}/>}
     </TradingContext.Provider>
   </AuthContext.Provider>
 );
