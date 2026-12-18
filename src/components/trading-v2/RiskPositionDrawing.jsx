@@ -1,8 +1,8 @@
 import React from 'react';
 import { exactRiskRatio, isChartOnlyRisk } from '../../utils/chartOnlyRisk.js';
-import { formatInstrumentPrice } from '../../utils/instrumentFormatting.js';
+import { formatInstrumentPrice, instrumentDigits } from '../../utils/instrumentFormatting.js';
 import { drawingOpacity, drawingStrokeWidth, DEFAULT_DRAWING_COLOR } from '../../utils/drawingAppearance.js';
-import { clampRiskTag, riskPositionReadout } from '../../utils/riskPositionReadout.js';
+import { clampRiskTag, riskLabelRows, riskPositionReadout } from '../../utils/riskPositionReadout.js';
 
 const GREEN = '#089981';
 const RED = '#E54B61';
@@ -57,6 +57,8 @@ export default function RiskPositionDrawing({
   // visible box from its draggable anchors on narrow drawings.
   const width = Math.max(1, right - left);
   const entryY = a.y, stopY = b.y, targetY = target.y;
+  const onScreen = right >= 0 && left <= size.width && Math.max(stopY, targetY, entryY) >= 0 &&
+    Math.min(stopY, targetY, entryY) <= size.height;
   const rewardTop = Math.min(entryY, targetY);
   const rewardHeight = Math.max(1, Math.abs(entryY - targetY));
   const riskTop = Math.min(entryY, stopY);
@@ -66,20 +68,18 @@ export default function RiskPositionDrawing({
   const showDetails = Boolean(selected && interactive);
   const chartOnly=isChartOnlyRisk(drawing);
   const exactRatio=chartOnly?exactRiskRatio(drawing):null;
-  const readout = chartOnly?null:riskPositionReadout(drawing, riskMetrics);
+  const readout = chartOnly ? null : riskPositionReadout(drawing, riskMetrics, instrumentDigits(instrument));
   const entryPrice = formatInstrumentPrice(drawing.a?.price, instrument);
   const targetPrice = formatInstrumentPrice(drawing.riskTarget?.price, instrument);
   const stopPrice = formatInstrumentPrice(drawing.b?.price, instrument);
-  const longTarget = isLong ? targetY - 30 : targetY + 9;
-  const longStop = isLong ? stopY + 9 : stopY - 30;
   const centerX = left + width / 2;
   const small = size.width < 520 || width < 175;
   const targetText = readout
-    ? (small ? `Target ${targetPrice} · +${readout.targetPercent?.toFixed(2) ?? '—'}%`
+    ? (small ? `Target ${targetPrice} · ${readout.targetPercentText}`
       : `${readout.targetText} · ${targetPrice}`)
     : `Target ${targetPrice}`;
   const stopText = readout
-    ? (small ? `Stop ${stopPrice} · −${readout.stopPercent?.toFixed(2) ?? '—'}%`
+    ? (small ? `Stop ${stopPrice} · ${readout.stopPercentText}`
       : `${readout.stopText} · ${stopPrice}`)
     : `Stop ${stopPrice}`;
   const priceX = Math.min(size.width - 24, right + 43);
@@ -90,8 +90,13 @@ export default function RiskPositionDrawing({
     ? theme === 'light' ? ENTRY_LIGHT : ENTRY_DARK : entryColor;
   const entryDetails = chartOnly ? 'R:R '+(exactRatio?.text??'—')+' · Chart only' : readout?.centerText || 'Risk sizing not available';
   const selectedSummary = readout && !readout.ready ? `${entryDetails} · Check setup` : entryDetails;
-  // Keep the one-line summary near entry, not a large panel obscuring the stop zone.
-  const summaryY = isLong ? entryY + 8 : entryY - 29;
+  const { target:longTarget, stop:longStop, entry:labelY, summary:summaryY } = riskLabelRows(
+    showDetails || chartOnly
+      ? { target:isLong ? targetY - 30 : targetY + 9, stop:isLong ? stopY + 9 : stopY - 30,
+          entry:entryY - 11, summary:isLong ? entryY + 8 : entryY - 29 }
+      : { target:targetY - 10, stop:stopY - 10, entry:entryY - 10 },
+    size.height,
+  );
 
   return (
     <g data-testid="risk-position-drawing" data-position-side={isLong ? 'long' : 'short'}
@@ -108,12 +113,12 @@ export default function RiskPositionDrawing({
         stroke={entryStroke} strokeOpacity={opacity} strokeWidth={drawingStrokeWidth(drawing.style)}
         vectorEffect="non-scaling-stroke" {...common}/>
       {/* These labels describe hypothetical levels, never real open P&L. */}
-      {chartOnly ? (
+      {onScreen && (chartOnly ? (
         <>
           <PositionLabel text={'TP '+targetPrice} centerX={centerX} y={longTarget} chartSize={size} tone="target" theme={theme} testId="position-target-label"/>
           <PositionLabel text={'SL '+stopPrice} centerX={centerX} y={longStop} chartSize={size} tone="stop" theme={theme} testId="position-stop-label"/>
           <PositionLabel text={entryDetails} centerX={centerX} y={summaryY} chartSize={size} tone="neutral" theme={theme} fontSize={9.5} testId="position-risk-summary"/>
-          <PositionLabel text={'Entry '+entryPrice} centerX={priceX} y={entryY-11} chartSize={size} tone="neutral" theme={theme} fontSize={9} testId="position-entry-label"/>
+          <PositionLabel text={'Entry '+entryPrice} centerX={priceX} y={labelY} chartSize={size} tone="neutral" theme={theme} fontSize={9} testId="position-entry-label"/>
         </>
       ) : showDetails ? (
         <>
@@ -123,19 +128,19 @@ export default function RiskPositionDrawing({
             chartSize={size} tone="stop" theme={theme} testId="position-stop-label"/>
           <PositionLabel text={selectedSummary} centerX={centerX} y={summaryY}
             chartSize={size} tone="neutral" theme={theme} fontSize={9.5} testId="position-risk-summary"/>
-          <PositionLabel text={`Entry ${entryPrice}`} centerX={priceX} y={entryY - 11}
+          <PositionLabel text={`Entry ${entryPrice}`} centerX={priceX} y={labelY}
             chartSize={size} tone="neutral" theme={theme} fontSize={9} testId="position-entry-label"/>
         </>
       ) : (
         <>
-          <PositionLabel text={targetPrice} centerX={priceX} y={targetY - 10}
+          <PositionLabel text={targetPrice} centerX={priceX} y={longTarget}
             chartSize={size} tone="target" theme={theme} fontSize={9.5} testId="position-target-price"/>
-          <PositionLabel text={stopPrice} centerX={priceX} y={stopY - 10}
+          <PositionLabel text={stopPrice} centerX={priceX} y={longStop}
             chartSize={size} tone="stop" theme={theme} fontSize={9.5} testId="position-stop-price"/>
-          <PositionLabel text={entryPrice} centerX={priceX} y={entryY - 10}
+          <PositionLabel text={entryPrice} centerX={priceX} y={labelY}
             chartSize={size} tone="neutral" theme={theme} fontSize={9.5} testId="position-entry-price"/>
         </>
-      )}
+      ))}
       {interactive && selected && !effectiveLocked && (
         <>
           <RiskAnchor point={a} kind="entry" onPointerDown={event => onStartHandle(event, drawing.id, 'a')}/>

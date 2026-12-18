@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   Copy,
   Eye,
@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { exactRiskRatio, isChartOnlyRisk } from '../../utils/chartOnlyRisk.js';
 import { evaluateRiskToolSetup } from '../../utils/tradingRisk.js';
-import { formatInstrumentPrice, instrumentPipSize } from '../../utils/instrumentFormatting.js';
+import { formatInstrumentPrice, instrumentPipSize, instrumentTickSize } from '../../utils/instrumentFormatting.js';
 import DrawingProperties from './DrawingProperties.jsx';
 import DrawingColorPicker from './DrawingColorPicker.jsx';
 import RiskPositionDrawing from './RiskPositionDrawing.jsx';
@@ -22,6 +22,8 @@ import { clampDrawingEditorPosition, drawingEditorStartPosition, riskTargetProje
 import { constrainDrawingPoint, drawingMagnetMode } from '../../utils/chartToolSettings.js';
 import {
   clampDrawingRiskPercent,
+  fibonacciPrice,
+  moveRiskHandle,
   drawingToolLabel as catalogDrawingToolLabel,
   isDrawingCreateTool,
   isRiskDrawingTool,
@@ -231,7 +233,7 @@ function DrawingShape({
   };
 
   if (drawing.type === 'long-position' || drawing.type === 'short-position') {
-    const target = resolvePoint(drawing.riskTarget)
+    const target = (drawing.riskTarget && resolvePoint({ ...drawing.riskTarget, time: drawing.b?.time }))
       || riskTargetProjectionCandidates(drawing).map(resolvePoint).find(Boolean);
     if (!target) return null;
     return <RiskPositionDrawing
@@ -346,23 +348,39 @@ function DrawingShape({
   }
 
   if (drawing.type === 'fibonacci') {
-    // AI retracements keep chronological native anchors but 0% is the
-    // completed swing endpoint, 100% the swing origin. Manual Fib behavior
-    // and persisted drawings are unchanged.
     const retracement=drawing.createdBy==='ai'&&drawing.aiKind==='FIBONACCI';
     const levels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
     const left = Math.min(a.x, b.x);
     const right = Math.max(a.x, b.x);
+    const height = Math.abs(b.y - a.y);
+    const compact = height < 150;
+    const stagger = compact && right - left >= 92;
+    const rows = levels.map((level, index) => {
+      const price = fibonacciPrice(drawing, level);
+      const y = resolvePoint({time:drawing.a.time, price})?.y;
+      return { level, price, y, column: stagger ? index % 2 : 0 };
+    });
+    // Keep endpoint and midpoint labels first when zoom leaves little space.
+    const visibleLabels = [];
+    for (const index of [0, 6, 3, 4, 2, 1, 5]) {
+      const {y, column} = rows[index];
+      if (!Number.isFinite(y) || y < 0 || y > size.height) continue;
+      const labelY = Math.max(12, y - 4);
+      if (visibleLabels.some(row => row.column === column && Math.abs(row.labelY - labelY) < 17)) continue;
+      rows[index].labelY = labelY;
+      visibleLabels.push(rows[index]);
+    }
     const style = drawing.style || DEFAULT_STYLE;
     return (
       <g>
-        {levels.map(level => {
-          const fraction=retracement?1-level:level;
-          const price=Number(drawing.a?.price)+(Number(drawing.b?.price)-Number(drawing.a?.price))*fraction;
-          const projected=retracement?resolvePoint({time:drawing.a.time,price}):null;
-          const y=projected?.y??(a.y+(b.y-a.y)*fraction);
+        {rows.map(({level, price, y, column, labelY}) => {
+          if (!Number.isFinite(y)) return null;
+          const percent = `${Math.round(level * 1000) / 10}%`;
+          const label = `${percent} · ${formatInstrumentPrice(price, instrument)}`;
+          const labelX = Math.max(5, Math.min(left + 5, size.width - (compact ? 92 : label.length * 7) - 6)) + column * 44;
           return (
-            <g key={level} data-ai-fibonacci-level={retracement?level:undefined} data-ai-fibonacci-price={retracement?price:undefined}>
+            <g key={level} data-fib-level={level} data-fib-price={price} data-ai-fibonacci-level={retracement?level:undefined} data-ai-fibonacci-price={retracement?price:undefined}>
+              <line x1={left} y1={y} x2={right} y2={y} stroke="transparent" strokeWidth="12" {...common}><title>{label}</title></line>
               <line
                 x1={left}
                 y1={y}
@@ -373,11 +391,12 @@ function DrawingShape({
                 strokeOpacity={drawingOpacity(style)}
                 strokeDasharray={level === 0.5 ? undefined : dashArray(style) || '3 3'}
                 vectorEffect="non-scaling-stroke"
-                {...common}
+                className="pointer-events-none"
               />
-              <text x={left + 5} y={y - 4} fill="#b9c7d7" fontSize="11" className="pointer-events-none">
-                {Math.round(level * 1000) / 10}% · {formatInstrumentPrice(price, instrument)}
-              </text>
+              {right > 0 && left < size.width && labelY != null &&
+                <text x={labelX} y={labelY} fill={chartTheme === 'light' ? '#38485c' : '#cbd5e1'}
+                  stroke={chartTheme === 'light' ? '#fff' : '#101215'} strokeWidth="3" paintOrder="stroke"
+                  fontSize="11" className="pointer-events-none">{compact ? percent : label}</text>}
             </g>
           );
         })}
@@ -474,6 +493,46 @@ export default function DrawingLayer({
   const drawingCrosshairVisibleRef = useRef(false);
 
   const drawings = history.present;
+
+  useLayoutEffect(() => {
+    creationGestureRef.current = null;
+    setDraft(null);
+    if (tool !== 'cursor') {
+      setSelectedId(null);
+      setSettingsOpen(false);
+      setContextMenu(null);
+    }
+  }, [tool, timeframe, coordinateApi, disabled, interactionEnabled]);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || !coordinateApi?.forwardWheel) return undefined;
+    const forward = event => coordinateApi.forwardWheel(event);
+    svg.addEventListener('wheel', forward, { passive: false });
+    return () => svg.removeEventListener('wheel', forward);
+  }, [coordinateApi]);
+
+  useEffect(() => {
+    // Touch browsers can retarget a tap to a toolbar button mounted between
+    // pointerdown and click. Only accept that button's own gestures.
+    let drawingTouch = false;
+    const remember = event => {
+      drawingTouch = event.pointerType === 'touch' && svgRef.current?.contains(event.target);
+    };
+    const stopRetargetedTap = event => {
+      if (drawingTouch && event.detail && !svgRef.current?.contains(event.target)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      drawingTouch = false;
+    };
+    window.addEventListener('pointerdown', remember, true);
+    window.addEventListener('click', stopRetargetedTap, true);
+    return () => {
+      window.removeEventListener('pointerdown', remember, true);
+      window.removeEventListener('click', stopRetargetedTap, true);
+    };
+  }, []);
 
   useEffect(() => {
     setSelectedId(null);
@@ -684,6 +743,7 @@ export default function DrawingLayer({
     b,
     text,
     riskTarget: null,
+    ...(type === 'fibonacci' ? { fibFromEnd: true } : {}),
     riskPercent: isRiskDrawingTool(type) ? clampDrawingRiskPercent(riskPercent) : null,
     locked: false,
     hidden: false,
@@ -700,12 +760,14 @@ export default function DrawingLayer({
     let created = { ...draft, b: endPoint };
 
     if (isRiskDrawingTool(created.type)) {
-      created = { ...created, ...riskDrawingGeometry(created.type, created.a, endPoint, snapStep) };
+      created = { ...created, ...riskDrawingGeometry(created.type, created.a, endPoint, instrumentTickSize(instrument)) };
     }
 
     const a = coordinateApi?.toScreen?.(created.a);
     const b = coordinateApi?.toScreen?.(created.b);
     if (!a || !b || Math.hypot(b.x - a.x, b.y - a.y) <= 5) return false;
+    if (created.type === 'fibonacci' && Math.abs(a.y - b.y) < 2) return false;
+    if ((isRiskDrawingTool(created.type) || created.type === 'fibonacci') && Math.abs(a.x - b.x) < 2) return false;
 
     commit(current => [...current, created]);
     setSelectedId(created.id);
@@ -716,7 +778,7 @@ export default function DrawingLayer({
   };
 
   const startCreate = event => {
-    if (!drawingTool || !coordinateApi || event.button !== 0) return;
+    if (!drawingTool || !coordinateApi || event.button !== 0 || event.isPrimary === false) return;
     updateDrawingCrosshair(eventScreenPoint(event));
     const point = eventDataPoint(event);
     if (!point) return;
@@ -753,9 +815,10 @@ export default function DrawingLayer({
   };
 
   const pointerMove = event => {
-    if (!coordinateApi) return;
+    if (!coordinateApi || event.isPrimary === false) return;
     const screen = eventScreenPoint(event);
     updateDrawingCrosshair(screen);
+    if (!draft && !drag) return;
     const data = eventDataPoint(event);
     if (!screen || !data) return;
 
@@ -763,42 +826,21 @@ export default function DrawingLayer({
       setDraft(current => {
         if (!current) return current;
         if (isRiskDrawingTool(current.type)) {
-          return { ...current, ...riskDrawingGeometry(current.type, current.a, data, snapStep) };
+          return { ...current, ...riskDrawingGeometry(current.type, current.a, data, instrumentTickSize(instrument)) };
         }
         return { ...current, b: data };
       });
       return;
     }
 
-    if (!drag) return;
+    if (!drag || drag.pointerId !== event.pointerId) return;
     event.preventDefault();
 
     replaceDrawingsLive(symbol, drawings.map(item => {
         if (item.id !== drag.id || item.locked || lockAll) return item;
-        if (drag.mode === 'a' || drag.mode === 'b') {
-          if (isRiskDrawingTool(item.type)) {
-            const next = { ...item, [drag.mode]: data };
-            const isLong = item.type === 'long-position';
-            if (drag.mode === 'a') {
-              const delta = Number(data.price) - Number(item.a.price);
-              next.b = { ...item.b, price: Number(item.b.price) + delta };
-              if (item.riskTarget) next.riskTarget = { ...item.riskTarget, price: Number(item.riskTarget.price) + delta };
-            } else {
-              const entry = Number(item.a.price);
-              const distance = Math.max(Number(snapStep) || 0.00000001, Math.abs(Number(data.price) - entry));
-              next.b = { ...data, price: isLong ? entry - distance : entry + distance };
-            }
-            return next;
-          }
+        if (drag.mode !== 'move') {
+          if (isRiskDrawingTool(item.type)) return moveRiskHandle(drag.original, drag.mode, data, instrumentTickSize(instrument));
           return { ...item, [drag.mode]: data };
-        }
-        if (drag.mode === 'riskTarget') {
-          if (isRiskDrawingTool(item.type)) {
-            const entry = Number(item.a.price);
-            const distance = Math.max(Number(snapStep) || 0.00000001, Math.abs(Number(data.price) - entry));
-            return { ...item, riskTarget: { ...data, price: item.type === 'long-position' ? entry + distance : entry - distance } };
-          }
-          return { ...item, riskTarget: data };
         }
 
         const dx = screen.x - drag.startScreen.x;
@@ -827,6 +869,7 @@ export default function DrawingLayer({
       if (moved > 5) completeDraft(eventDataPoint(event) || draft.b);
       else creationGestureRef.current = null;
     }
+    if (drag && drag.pointerId !== event.pointerId) return;
     if (drag?.before) commitLiveDrawingTransaction(symbol, drag.before);
     setDrag(null);
   };
@@ -836,12 +879,13 @@ export default function DrawingLayer({
       setDraft(null);
       creationGestureRef.current = null;
     }
+    if (drag && drag.pointerId !== event.pointerId) return;
     if (drag?.before) replaceDrawingsLive(symbol, drag.before);
     setDrag(null);
   };
 
   const selectDrawing = (event, id) => {
-    if (!interactionEnabled || disabled || tool !== 'cursor' || !coordinateApi || event.button !== 0) return;
+    if (!interactionEnabled || disabled || tool !== 'cursor' || !coordinateApi || event.button !== 0 || event.isPrimary === false) return;
     const screen = eventScreenPoint(event);
     const drawing = drawings.find(item => item.id === id);
     if (!screen || !drawing) return;
@@ -855,6 +899,7 @@ export default function DrawingLayer({
     setDrag({
       id,
       mode: 'move',
+      pointerId: event.pointerId,
       startScreen: screen,
       original: { a: { ...drawing.a }, b: { ...(drawing.b || drawing.a) }, riskTarget: drawing.riskTarget ? { ...drawing.riskTarget } : null },
       before: cloneDrawings(drawings),
@@ -863,12 +908,12 @@ export default function DrawingLayer({
 
   const startHandle = (event, id, mode) => {
     const drawing = drawings.find(item => item.id === id);
-    if (!interactionEnabled || disabled || !coordinateApi || drawing?.locked || lockAll || event.button !== 0) return;
+    if (!interactionEnabled || disabled || !coordinateApi || !drawing || drawing.locked || lockAll || event.button !== 0 || event.isPrimary === false) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     setSelectedId(id);
-    setDrag({ id, mode, before: cloneDrawings(drawings) });
+    setDrag({ id, mode, pointerId: event.pointerId, original: drawing, before: cloneDrawings(drawings) });
   };
 
   const patchSelected = patch => {
@@ -973,14 +1018,17 @@ export default function DrawingLayer({
       .map(point => coordinateApi.toScreen(point))
       .filter(point => Number.isFinite(point?.x) && Number.isFinite(point?.y));
     if (!points.length) return null;
+    const gap = isRiskDrawingTool(selected.type) ? 48 : 16;
+    const top = Math.min(...points.map(point => point.y)) - gap;
+    const below = Math.max(...points.map(point => point.y)) + gap + toolbarSize.height + 16;
     return {
       x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
-      y: Math.min(...points.map(point => point.y)),
+      y: top < toolbarSize.height + 16 && below <= size.height ? below : top,
     };
   })();
 
   useEffect(() => {
-    if (!v4DesktopEditor || !selected || !toolbarRef.current || typeof ResizeObserver === 'undefined') return undefined;
+    if (!selected || !toolbarRef.current || typeof ResizeObserver === 'undefined') return undefined;
     const node = toolbarRef.current;
     const measure = () => {
       const next = {width:node.offsetWidth || 440,height:node.offsetHeight || 44};
@@ -990,18 +1038,11 @@ export default function DrawingLayer({
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [v4DesktopEditor, selected?.type, selectedId]);
+  }, [v4DesktopEditor, selected?.type, selectedId, settingsOpen]);
 
-  const selectedToolbarStyle = v4DesktopEditor
-    ? (manualToolbarPosition
+  const selectedToolbarStyle = v4DesktopEditor && manualToolbarPosition
       ? clampDrawingEditorPosition(manualToolbarPosition, size, toolbarSize)
-      : drawingEditorStartPosition(selectedAnchor, size, toolbarSize))
-    : compactDrawingUi
-      ? { left: 8, right: 8, bottom: 46 }
-      : {
-          left: Math.max(8, Math.min(size.width - 360, (selectedAnchor?.x ?? size.width / 2) - 165)),
-          top: Math.max(8, Math.min(size.height - 46, (selectedAnchor?.y ?? 54) - 42)),
-        };
+      : drawingEditorStartPosition(selectedAnchor, size, toolbarSize);
 
   const startToolbarDrag = event => {
     if (event.button !== 0) return;
@@ -1114,6 +1155,7 @@ export default function DrawingLayer({
             chartTheme={chartTheme}
             barsBetween={coordinateApi?.barsBetween}
             globallyLocked={lockAll}
+            interactive={interactionEnabled && !disabled && tool === 'cursor'}
           />
         ))}
         {draft && (
@@ -1154,6 +1196,7 @@ export default function DrawingLayer({
           onDragEnd={endToolbarDrag} onDragCancel={event => endToolbarDrag(event,true)}/>
       ) : (
         <div
+          ref={toolbarRef}
           className="acg-chart-tools acg-drawing-toolbar pointer-events-auto absolute z-30 flex min-h-9 max-w-[calc(100%-16px)] items-center gap-0.5 overflow-hidden rounded-[7px] border border-white/[0.08] bg-[#07090b]/97 p-1 shadow-[0_12px_34px_rgba(0,0,0,.52)] backdrop-blur-md"
           style={selectedToolbarStyle}
         >

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
-import { drawingToolLabel, isRiskDrawingTool } from '../../utils/drawingTools.js';
+import { drawingToolLabel, fibonacciFromEnd, isRiskDrawingTool } from '../../utils/drawingTools.js';
 import { LineStyleEditor, TimeframeEditor, ToolField, ToolTabs } from './ChartToolControls.jsx';
 import DrawingColorPicker from './DrawingColorPicker.jsx';
 
@@ -16,7 +16,9 @@ export default function DrawingProperties({ drawing, onApply, onClose, riskPerce
     if (risk && (draft.riskPercent === '' || !Number.isFinite(Number(draft.riskPercent ?? riskPercent)) || Number(draft.riskPercent ?? riskPercent) < 0.1 || Number(draft.riskPercent ?? riskPercent) > 5)) { setError('Risk must be between 0.1% and 5%.'); return; }
     if (draft.type === 'text' && !draft.text.trim()) { setError('Enter text for the annotation.'); return; }
     // Coordinates are not included: applying appearance must not overwrite a live drag.
-    onApply({ style: draft.style, text: draft.text, timeframeVisibility: draft.timeframeVisibility, locked: lockAll ? drawing.locked : draft.locked, ...(risk ? { riskPercent: Number(draft.riskPercent ?? riskPercent) } : {}) });
+    onApply({ style: draft.style, text: draft.text, timeframeVisibility: draft.timeframeVisibility, locked: lockAll ? drawing.locked : draft.locked,
+      ...(draft.type === 'fibonacci' && draft.createdBy !== 'ai' ? { fibFromEnd: fibonacciFromEnd(draft) } : {}),
+      ...(risk ? { riskPercent: Number(draft.riskPercent ?? riskPercent) } : {}) });
     onClose();
   };
   return <form className="acg-chart-tools" aria-label="Drawing properties" onSubmit={submit} noValidate onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); } }}>
@@ -35,6 +37,7 @@ export default function DrawingProperties({ drawing, onApply, onClose, riskPerce
         </> : <LineStyleEditor label="Appearance" drawing value={draft.style} onChange={style => patch({ style })} />}
         {drawing.type === 'text' && <div className="acg-tool-grid"><ToolField label="Annotation" value={draft.text} onChange={text => patch({ text })} maxLength={240} /><ToolField label="Text size" value={draft.style.fontSize || 12} options={[9,10,12,14,16,20,24].map(n => [n, `${n} px`])} onChange={fontSize => patch({ style: { ...draft.style, fontSize: Number(fontSize) } })} /></div>}
         {drawing.type === 'rectangle' && <ToolField label={`Fill opacity · ${Math.round((draft.style.fillOpacity ?? 0.07) * 100)}%`} type="range" min="0" max="0.35" step="0.01" value={draft.style.fillOpacity ?? 0.07} onChange={fillOpacity => patch({ style: { ...draft.style, fillOpacity: Number(fillOpacity) } })} />}
+        {draft.type === 'fibonacci' && draft.createdBy !== 'ai' && <label className="acg-tool-check"><input type="checkbox" checked={!fibonacciFromEnd(draft)} onChange={event => patch({ fibFromEnd: !event.target.checked })} />Reverse levels (0% at start)</label>}
         <label className="acg-tool-check"><input type="checkbox" disabled={lockAll} checked={lockAll || draft.locked} onChange={event => patch({ locked: event.target.checked })} />{lockAll ? 'All drawings are locked' : 'Lock position on chart'}</label>
       </>}
       {tab === 'Visibility' && <TimeframeEditor value={draft.timeframeVisibility} onChange={timeframeVisibility => patch({ timeframeVisibility })} />}
