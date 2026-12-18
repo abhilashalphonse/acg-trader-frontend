@@ -1,6 +1,10 @@
 # ACG Trader indicator guide
 
-Open **Indicators** and search by name or abbreviation. Use the star to save a favorite. **On chart** lets you hide a study, remove it, or change its inputs, colors and timeframe visibility. A small screen has a collapsible ƒx legend. Each copy of a study has independent settings.
+Open **Indicators** and search by name or abbreviation. Click a row to add it. The picker stays open so you can add more studies. Use the star to save a favorite without adding it. A checkmark means the study is already on the chart.
+
+On desktop, type into search, then press **Enter** for the first result or use **↑** and **↓** to choose another. Press **Esc** to close. Hover over a name for its description, or open its settings for details.
+
+**On chart** lets you hide a study, remove it, or change its inputs, colors and timeframe visibility. A small screen has a collapsible ƒx legend. Each copy of a study has independent settings.
 
 ## Starting points
 

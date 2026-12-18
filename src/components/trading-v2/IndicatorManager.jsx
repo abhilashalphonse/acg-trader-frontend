@@ -1,10 +1,19 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Check, Eye, EyeOff, Plus, Search, Settings2, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
+import React, { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Activity, ArrowLeft, ChartNoAxesColumn, Check, Clock3, Grid2X2, Layers, Sigma, TrendingUp, Waves, Eye, EyeOff, Plus, Search, Settings2, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import { STUDY_BY_ID } from '../../utils/studyCatalog.js';
 import { INDICATOR_LIBRARY } from '../../utils/indicators.js';
 import { INDICATOR_DETAILS, searchIndicators, settingsForSave, validateIndicatorSettings } from '../../utils/chartToolSettings.js';
 import { LineStyleEditor, TimeframeEditor, ToolField, ToolTabs } from './ChartToolControls.jsx';
 
+import './desktop/TerminalIndicatorsCompactV6.css';
+
+const filterIcons = [Grid2X2, Star, Layers, Clock3, TrendingUp, Activity, Waves, ChartNoAxesColumn];
+const abbreviations = {
+  ema: 'EMA', sma: 'SMA', vwap: 'VWAP', bollinger: 'BB', rsi: 'RSI', macd: 'MACD', atr: 'ATR',
+  stochastic: 'Stoch', hma: 'HMA', wma: 'WMA', keltner: 'KC', donchian: 'DC', adx: 'ADX / DMI',
+  cci: 'CCI', roc: 'ROC', obv: 'OBV', mfi: 'MFI', orb: 'ORB', structure: 'BOS / CHoCH',
+  fvg: 'FVG', orderblock: 'OB', equal: 'EQH / EQL',
+};
 const categories = ['All', 'Favorites', 'ICT / SMC', 'Day trading', 'Trend', 'Momentum', 'Volatility', 'Volume'];
 const sources = [['close', 'Close'], ['open', 'Open'], ['high', 'High'], ['low', 'Low'], ['hl2', 'HL2 · (high + low) / 2'], ['hlc3', 'HLC3 · typical price'], ['ohlc4', 'OHLC4 · average price']];
 function summary({ id, settings: s = {} }) {
@@ -20,45 +29,136 @@ function summary({ id, settings: s = {} }) {
   return s.period ? `${s.period} · ${s.source || 'bars'}` : id === 'vwap' ? s.sessionReset : 'Data feed volume';
 }
 
-export default function IndicatorManager({ applied = [], favorites = [], onAdd = () => {}, onRemove = () => {}, onToggleVisible = () => {}, onUpdate = () => {}, onToggleFavorite = () => {}, focusInstanceId = null, onClearFocus = () => {} }) {
+export default function IndicatorManager({ popup = false, onClose = () => {}, limit = Infinity, applied = [], favorites = [], onAdd = () => {}, onRemove = () => {}, onToggleVisible = () => {}, onUpdate = () => {}, onToggleFavorite = () => {}, focusInstanceId = null, onClearFocus = () => {} }) {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('All');
   const [view, setView] = useState('Library');
   const [editingId, setEditingId] = useState(focusInstanceId);
   const [notice, setNotice] = useState('');
   const searchRef = useRef(null);
+  const resultsRef = useRef(null);
+  const shellRef = useRef(null);
   useEffect(() => { if (focusInstanceId) setEditingId(focusInstanceId); }, [focusInstanceId]);
   const editing = applied.find(item => item.instanceId === editingId);
+  const library = view === 'Library';
   const available = useMemo(() => searchIndicators(INDICATOR_LIBRARY, query, category, favorites), [query, category, favorites]);
   const closeEditor = () => { setEditingId(null); setView('On chart'); onClearFocus(); };
-  return <div className="acg-chart-tools acg-indicators">
-    {editing ? <IndicatorSettings key={editing.instanceId} indicator={editing} onCancel={closeEditor} onApply={settings => { onUpdate(editing.instanceId, settings); setNotice(`${editing.name} settings applied.`); closeEditor(); }} /> : <>
-      <div className="acg-tool-search"><Search size={17} aria-hidden="true" /><input ref={searchRef} aria-label="Search indicators" placeholder="Search EMA, FVG, liquidity…" value={query} onChange={event => { setQuery(event.target.value); setView('Library'); setCategory('All'); }} />{query && <button type="button" className="acg-tool-icon" aria-label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus(); }}><X size={15} /></button>}</div>
-      <div className="acg-tool-section-heading"><ToolTabs label="Indicator view" options={['Library', 'On chart']} value={view} onChange={setView} /><span className="acg-tool-count">{view === 'Library' ? available.length + ' studies · ' : ''}{applied.length} on chart</span></div>
-      {view === 'Library' ? <>
-        <div className="acg-tool-categories" role="group" aria-label="Indicator category">{categories.map(item => <button type="button" key={item} aria-pressed={category === item} onClick={() => setCategory(item)}>{item === 'Favorites' && <Star size={12} />}{item}</button>)}</div>
-        {available.map(definition => {
-          const count = applied.filter(item => item.id === definition.id).length;
-          const favorite = favorites.includes(definition.id);
-          const [name, description] = INDICATOR_DETAILS[definition.id];
-          return <div key={definition.id} className="acg-indicator-row">
-            <button type="button" className="acg-tool-icon acg-favorite" aria-label={`${favorite ? 'Unfavorite' : 'Favorite'} ${name}`} aria-pressed={favorite} onClick={() => onToggleFavorite(definition.id)}><Star size={16} fill={favorite ? 'currentColor' : 'none'} /></button>
-            <div className="acg-indicator-description"><strong>{name}</strong><span>{description}</span><small>{definition.placement ? definition.name : definition.id.toUpperCase()} · {definition.category}{count > 0 ? ` · ${count} on chart` : ''}</small></div>
-            <button type="button" className="acg-tool-add" aria-label={`Add ${name}`} onClick={() => { onAdd(definition.id); setNotice(`${definition.name} added to the chart.`); }}><Plus size={15} /><span>Add</span></button>
-          </div>;
-        })}
-        {!available.length && <div className="acg-tool-empty"><Search size={24} /><strong>{category === 'Favorites' && !query ? 'Your favorites live here' : 'No matching indicators'}</strong><span>{category === 'Favorites' && !query ? 'Star an indicator to keep it close at hand.' : 'Try a name, abbreviation, or category.'}</span><button type="button" className="acg-tool-button" onClick={() => { setCategory('All'); setQuery(''); }}>Browse all indicators</button></div>}
-      </> : <>
-        <p className="acg-tool-help">Manage visibility and fine-tune each indicator independently.</p>
+  const full = applied.length >= limit;
+  const choose = id => {
+    if (full) return;
+    onAdd(id);
+    setNotice(INDICATOR_DETAILS[id][0] + ' selected.');
+  };
+  useEffect(() => { resultsRef.current?.scrollTo(0, 0); }, [query, category, view]);
+  const dismiss = useEffectEvent(onClose);
+  useLayoutEffect(() => {
+    if (!popup) return;
+    const node = shellRef.current;
+    const opener = document.activeElement;
+    node.showPopover?.();
+    if (window.matchMedia('(pointer: fine)').matches) searchRef.current?.focus({ preventScroll: true });
+    const outside = event => {
+      if (!node.contains(event.target) && !event.target.closest('[data-v4-header-tool="indicators"]')) dismiss();
+    };
+    const escape = event => {
+      if (event.key === 'Escape' && event.target === document.body) dismiss();
+    };
+    document.addEventListener('keydown', escape);
+    document.addEventListener('pointerdown', outside);
+    return () => {
+      document.removeEventListener('keydown', escape);
+      document.removeEventListener('pointerdown', outside);
+      node.hidePopover?.();
+      if (node.contains(document.activeElement) || document.activeElement === document.body) opener?.focus?.({ preventScroll: true });
+    };
+  }, [popup]);
+
+  function handleKeys(event) {
+    if (popup) event.stopPropagation();
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Escape' && popup) { event.preventDefault(); onClose(); return; }
+    if (!library || editing || full) return;
+    const input = event.target === searchRef.current;
+    if (input && event.key === 'Enter' && available.length) {
+      event.preventDefault();
+      if (!event.repeat) choose(available[0].id);
+      return;
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const rows = [...(resultsRef.current?.querySelectorAll('.study-select') || [])];
+    const index = rows.indexOf(event.target);
+    if (!input && index < 0) return;
+    event.preventDefault();
+    const next = event.key === 'ArrowDown' ? rows[index + 1] : rows[input ? rows.length - 1 : index - 1];
+    (next || searchRef.current)?.focus();
+  }
+
+  return <div ref={shellRef} className={`acg-chart-tools acg-indicators${popup ? ' study-popup' : ''}`}
+    {...(popup ? { popover: 'manual', role: 'dialog', 'aria-label': 'Indicators', 'data-v4-header-menu': 'indicators' } : {})}
+    onKeyDown={handleKeys}>
+    <div className="study-heading">
+      {popup && <strong><Sigma size={17} aria-hidden="true" />Indicators</strong>}
+      {!editing && <div role="group" aria-label="Indicator view" className="study-tabs">
+        <button type="button" aria-pressed={library} onClick={() => setView('Library')}>Library</button>
+        <button type="button" aria-label="On chart" aria-pressed={!library} onClick={() => setView('On chart')}>On chart <span>{applied.length}</span></button>
+      </div>}
+      {popup && <button className="study-close" type="button" aria-label="Close indicators" onClick={onClose}><X size={17} /></button>}
+    </div>
+    {editing ? <IndicatorSettings key={editing.instanceId} indicator={editing} onCancel={closeEditor} onApply={settings => { onUpdate(editing.instanceId, settings); setNotice(editing.name + ' settings applied.'); closeEditor(); }} /> : <>
+      <div className="study-search">
+        <Search size={16} aria-hidden="true" />
+        <input ref={searchRef} aria-label="Search indicators" placeholder="Search indicators" value={query} onChange={event => { setQuery(event.target.value); setView('Library'); setCategory('All'); }} />
+        {query && <button type="button" aria-label="Clear search" onClick={() => { setQuery(''); searchRef.current?.focus(); }}><X size={14} /></button>}
+      </div>
+      {library ? <div className="study-browser">
+        <nav className="study-filters" role="group" aria-label="Indicator category">
+          {categories.map((item, index) => {
+            const Icon = filterIcons[index];
+            return <React.Fragment key={item}>
+              {index === 2 && <div className="study-caption">Categories</div>}
+              <button type="button" aria-label={item} aria-pressed={category === item} onClick={() => { setCategory(item); setQuery(''); }}>
+                <Icon size={15} strokeWidth={1.65} />{item === 'All' ? 'All indicators' : item}
+              </button>
+            </React.Fragment>;
+          })}
+        </nav>
+        <section className="study-list">
+          <div className="study-caption"><span>Name</span><span>{available.length} {available.length === 1 ? 'result' : 'results'}</span></div>
+          <div ref={resultsRef} className="study-scroll">
+            {available.map(({ id }) => {
+              const count = applied.filter(item => item.id === id).length;
+              const favorite = favorites.includes(id);
+              const [name, description] = INDICATOR_DETAILS[id];
+              return <div key={id} className="acg-indicator-row study-row">
+                <button type="button" className="study-star" aria-label={`${favorite ? 'Unfavorite' : 'Favorite'} ${name}`} aria-pressed={favorite} onClick={() => onToggleFavorite(id)}><Star size={14} fill={favorite ? 'currentColor' : 'none'} /></button>
+                <button type="button" className="study-select" aria-label={`Add ${name}`} disabled={full}
+                  title={name + ' — ' + description} onClick={() => choose(id)}>
+                  <span>{name}</span><small>{abbreviations[id]}</small>
+                  <span className="study-state">{count ? <><Check size={14} />{count > 1 && count}</> : <Plus size={14} />}</span>
+                </button>
+              </div>;
+            })}
+            {!available.length && <div className="acg-tool-empty"><strong>{category === 'Favorites' && !query ? 'No favorites yet' : 'No matching indicators'}</strong><span>{category === 'Favorites' && !query ? 'Star an indicator to save it here.' : 'Try a name, abbreviation or category.'}</span><button type="button" className="acg-tool-button" onClick={() => { setCategory('All'); setQuery(''); }}>Browse all indicators</button></div>}
+          </div>
+        </section>
+      </div> : <div className="study-applied study-scroll">
         {applied.map(indicator => <div key={indicator.instanceId} className="acg-indicator-row" data-hidden={indicator.visible === false}>
           <span className="acg-indicator-swatch" style={{ background: indicator.settings?.style?.color || '#8996a8' }} />
           <button type="button" className="acg-indicator-edit" onClick={() => setEditingId(indicator.instanceId)}><strong>{indicator.name}</strong><span>{summary(indicator)}{indicator.visible === false ? ' · Hidden' : ''}</span></button>
-          <div className="acg-tool-actions"><button type="button" className="acg-tool-icon" aria-label={`${indicator.visible === false ? 'Show' : 'Hide'} ${indicator.name}`} onClick={() => onToggleVisible(indicator.instanceId)}>{indicator.visible === false ? <EyeOff size={16} /> : <Eye size={16} />}</button><button type="button" className="acg-tool-icon" aria-label={`Edit ${indicator.name}`} onClick={() => setEditingId(indicator.instanceId)}><Settings2 size={16} /></button><button type="button" className="acg-tool-icon acg-tool-danger" aria-label={`Remove ${indicator.name}`} onClick={() => { onRemove(indicator.instanceId); setNotice(`${indicator.name} removed.`); }}><Trash2 size={16} /></button></div>
+          <div className="acg-tool-actions">
+            <button type="button" className="acg-tool-icon" aria-label={`${indicator.visible === false ? 'Show' : 'Hide'} ${indicator.name}`} onClick={() => onToggleVisible(indicator.instanceId)}>{indicator.visible === false ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+            <button type="button" className="acg-tool-icon" aria-label={`Edit ${indicator.name}`} onClick={() => setEditingId(indicator.instanceId)}><Settings2 size={16} /></button>
+            <button type="button" className="acg-tool-icon acg-tool-danger" aria-label={`Remove ${indicator.name}`} onClick={() => { onRemove(indicator.instanceId); setNotice(indicator.name + ' removed.'); }}><Trash2 size={16} /></button>
+          </div>
         </div>)}
-        {!applied.length && <div className="acg-tool-empty"><SlidersHorizontal size={24} /><strong>A clear chart, ready for your setup</strong><span>Add an indicator from the library to get started.</span><button type="button" className="acg-tool-button" onClick={() => setView('Library')}>Explore indicators</button></div>}
-      </>}
+        {!applied.length && <div className="acg-tool-empty"><SlidersHorizontal size={22} /><strong>No indicators on this chart</strong><button type="button" className="acg-tool-button" onClick={() => setView('Library')}>Explore indicators</button></div>}
+      </div>}
+      <div className="study-footer">
+        <span className="acg-tool-count">{full ? 'Chart limit reached' : applied.length + ' on chart'}</span>
+        {library && <span className="study-keys"><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>↵</kbd> Add</span>}
+      </div>
     </>}
-    <div className="acg-tool-notice" role="status">{notice && <><Check size={14} />{notice}</>}</div>
+    <span className="sr-only" role="status">{notice}</span>
   </div>;
 }
 

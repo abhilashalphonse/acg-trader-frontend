@@ -202,22 +202,22 @@ try {
       const indicatorsPanel = header.locator('[data-v4-header-menu="indicators"]');
       await indicatorsPanel.waitFor({ state: 'visible' });
       const menuBox = await indicatorsPanel.boundingBox();
-      assert.ok(menuBox.width >= 345 && menuBox.width <= 360 &&
+      assert.ok(menuBox.width >= 520 && menuBox.width <= 600 && Math.abs(menuBox.x + menuBox.width / 2 - width / 2) <= 1 &&
         menuBox.height <= Math.min(554, 900 - 90),
-        'Indicators should use a compact 354px popup: ' + JSON.stringify(menuBox));
-      assert.ok(num(await px(indicatorsPanel, 'border-top-left-radius')) <= 5.5,
-        'Indicators panel must use the flat 5px chrome');
+        'Center the two-column indicator picker: ' + JSON.stringify(menuBox));
+      assert.ok(num(await px(indicatorsPanel, 'border-top-left-radius')) <= 7.5,
+        'Keep the compact terminal corner radius');
       const searchField = indicatorsPanel.getByRole('textbox', { name: 'Search indicators' });
       assert.ok(await searchField.isVisible(), 'Indicators search remains available');
       const searchBox = await searchField.boundingBox();
       assert.ok(searchBox.height <= 34, 'Indicator search row must be compact: ' + searchBox.height);
       const categoryButtons = indicatorsPanel.getByRole('group', { name: 'Indicator category' });
-      assert.equal(await categoryButtons.getByRole('button').count(), 6,
-        'Keep all six indicator category filters');
+      assert.equal(await categoryButtons.getByRole('button').count(), 8,
+        'Include both Day trading and ICT / SMC filters');
       const row = indicatorsPanel.locator('.acg-indicator-row').first();
       await row.waitFor({ state: 'visible' });
       const rowBox = await row.boundingBox();
-      assert.ok(rowBox.height <= 91, 'Indicator library rows must be compact: ' + rowBox.height);
+      assert.ok(rowBox.height <= 32 && rowBox.width >= 370, 'Indicator library rows must be compact: ' + rowBox.height);
       assert.ok(await indicatorsPanel.getByRole('button', { name: 'Add Exponential Moving Average' }).isVisible(),
         'Keep library Add actions available');
       await page.screenshot({ path: 'artifacts/unified-terminal-' + width + '-indicators.png' });
