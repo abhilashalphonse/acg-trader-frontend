@@ -1,7 +1,9 @@
+import { STUDIES, STUDY_BY_ID } from './studyCatalog.js';
 import { canonicalTimeframeVisibility } from './drawingTools.js';
 
 export const CHART_TIMEFRAMES = [['S1', '1s'], ['S5', '5s'], ['S15', '15s'], ['S30', '30s'], ['M1', '1m'], ['M5', '5m'], ['M15', '15m'], ['M30', '30m'], ['H1', '1h'], ['H4', '4h'], ['D1', '1D'], ['W1', '1W']];
 export const INDICATOR_DETAILS = {
+  ...Object.fromEntries(STUDIES.map(s => [s.id, [s.title, s.description]])),
   ema: ['Exponential Moving Average', 'Tracks trend with greater weight on recent prices.'],
   sma: ['Simple Moving Average', 'Smooths price over a fixed number of bars.'],
   vwap: ['Volume Weighted Average Price', 'Average price weighted by available volume.'],
@@ -18,7 +20,7 @@ export function searchIndicators(library, query, category, favorites = []) {
   return library.filter(item => {
     if (category === 'Favorites' && !favorites.includes(item.id)) return false;
     if (!['All', 'Favorites'].includes(category) && item.category !== category) return false;
-    const searchable = [item.id, item.name, item.shortName, item.category, ...(INDICATOR_DETAILS[item.id] || [])].join(' ').toLowerCase();
+    const searchable = [item.id, item.name, item.shortName, item.category, item.aliases, ...(INDICATOR_DETAILS[item.id] || [])].join(' ').toLowerCase();
     return terms.every(term => searchable.includes(term));
   });
 }
@@ -30,7 +32,7 @@ export function validateIndicatorSettings(id, settings) {
     bollinger: [['period', 2, 200], ['deviation', 0.1, 10, true]],
     macd: [['fast', 1, 100], ['slow', 2, 200], ['signal', 1, 100]],
     stochastic: [['kPeriod', 2, 100], ['dPeriod', 1, 50]],
-  }[id] || [];
+  }[id] || STUDY_BY_ID.get(id)?.fields.map(([key, , min, max, step]) => [key, min, max, Boolean(step)]) || [];
   for (const [field, min, max, decimal] of fields) {
     const value = settings[field];
     if (value === '' || !Number.isFinite(Number(value)) || Number(value) < min || Number(value) > max || (!decimal && !Number.isInteger(Number(value)))) {
@@ -38,7 +40,8 @@ export function validateIndicatorSettings(id, settings) {
     }
   }
   if (id === 'macd' && Number(settings.fast) >= Number(settings.slow)) return 'Fast length must be shorter than slow length.';
-  if (id === 'rsi' || id === 'stochastic') {
+  if (id === 'ribbon' && !(Number(settings.fast) < Number(settings.medium) && Number(settings.medium) < Number(settings.slow))) return 'EMA lengths must increase from fast to slow.';
+  if (['rsi', 'stochastic', 'stochrsi', 'mfi'].includes(id)) {
     const { lowerGuide: lower, upperGuide: upper } = settings;
     if (lower === '' || upper === '' || !Number.isFinite(Number(lower)) || !Number.isFinite(Number(upper)) || Number(lower) < 0 || Number(upper) > 100 || Number(lower) >= Number(upper)) return 'Guide levels must increase from lower to upper, between 0 and 100.';
   }
@@ -48,7 +51,7 @@ export function validateIndicatorSettings(id, settings) {
 
 export function settingsForSave(settings) {
   const next = { ...settings, timeframeVisibility: canonicalTimeframeVisibility(settings.timeframeVisibility) };
-  for (const key of ['period', 'deviation', 'fast', 'slow', 'signal', 'kPeriod', 'dPeriod', 'lowerGuide', 'upperGuide']) {
+  for (const key of ['period', 'deviation', 'fast', 'slow', 'signal', 'kPeriod', 'dPeriod', 'lowerGuide', 'upperGuide', ...STUDIES.flatMap(item => item.fields.map(([key]) => key))]) {
     if (key in next) next[key] = Number(next[key]);
   }
   return next;

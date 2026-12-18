@@ -12,7 +12,21 @@ import '../../src/index.css';
 import '../../src/styles/acg-pure-black.css';
 import '../../src/styles/chart-tools.css';
 
-const candles = Array.from({ length: 180 }, (_, i) => {
+// Deterministic intraday candles with impulses and reversals for the study tests.
+function sessionCandles() {
+  let price = 1.083, seed = 41;
+  const rand = () => ((seed = (1664525 * seed + 1013904223) >>> 0) / 4294967296);
+  return Array.from({ length: 240 }, (_, i) => {
+    const open = price;
+    const impulse = ({ 145: 12, 163: -11, 182: -14, 201: 13, 220: 12 })[i] || 0;
+    const close = open + (impulse + (rand() - 0.48) * 7 + Math.sin(i / 5)) * 0.00006;
+    price = close;
+    return { time: Date.parse('2026-09-25T10:00:00Z') / 1000 + i * 60, open, close,
+      high: Math.max(open, close) + rand() * 0.00012, low: Math.min(open, close) - rand() * 0.00012,
+      volume: 100 + Math.round(rand() * 300), complete: i !== 239 };
+  });
+}
+const candles = new URLSearchParams(location.search).has('studies') ? sessionCandles() : Array.from({ length: 180 }, (_, i) => {
   const open = 1.08 + i * 0.00003 + Math.sin(i * 0.4) * 0.0007;
   const close = open + Math.cos(i * 0.9) * 0.0004;
   return { time: 1790323200 + i * 60, open, high: Math.max(open, close) + 0.00025, low: Math.min(open, close) - 0.00025, close, volume: 150 + i % 23 * 30 };

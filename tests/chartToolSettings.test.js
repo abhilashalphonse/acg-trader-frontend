@@ -5,7 +5,7 @@ import { constrainDrawingPoint, drawingMagnetMode, indicatorValueAt, searchIndic
 
 test('search finds full indicator names, abbreviations and multiple terms', () => {
   assert.deepEqual(searchIndicators(INDICATOR_LIBRARY, 'relative strength', 'All').map(x => x.id), ['rsi']);
-  assert.deepEqual(searchIndicators(INDICATOR_LIBRARY, 'moving average', 'Trend').map(x => x.id), ['ema', 'sma']);
+  assert.deepEqual(searchIndicators(INDICATOR_LIBRARY, 'moving average', 'Trend').map(x => x.id), ['ema', 'sma', 'hma', 'wma']);
   assert.deepEqual(searchIndicators(INDICATOR_LIBRARY, '', 'Favorites', ['atr']).map(x => x.id), ['atr']);
 });
 test('invalid and partially edited inputs never pass Apply validation', () => {

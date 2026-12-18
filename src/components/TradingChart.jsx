@@ -1,3 +1,5 @@
+import { isOverlay, STUDY_BY_ID } from '../utils/studyCatalog.js';
+import { priceActionPrimitive } from './priceActionPrimitive.js';
 import { candleReadout } from '../utils/candleReadout.js';
 import ChartAlertsOverlay from './alerts/ChartAlertsOverlay.jsx';
 import ChartInstrumentHeader from './trading-v2/ChartInstrumentHeader.jsx';
@@ -89,6 +91,9 @@ function indicatorLabel(indicator) {
   if (indicator.id === 'stochastic') return `Stoch ${settings.kPeriod || 14},${settings.dPeriod || 3}`;
   if (indicator.id === 'vwap') return 'VWAP';
   if (indicator.id === 'volume') return 'Vol';
+  if (indicator.id === 'ribbon') return `EMA ${settings.fast}/${settings.medium}/${settings.slow}`;
+  if (indicator.id === 'orb') return `ORB ${settings.minutes}m`;
+  if (settings.period) return `${indicator.name} ${settings.period}`;
   return indicator.name || indicator.id;
 }
 
@@ -142,6 +147,7 @@ export default function TradingChart({
   const indicatorBindingsRef = useRef([]);
   const indicatorPanesRef = useRef(0);
   const indicatorsRef = useRef(indicators);
+  const marksRef = useRef(null);
   const indicatorFrameRef = useRef(null);
   const coordinateCallbackRef = useRef(onCoordinateApi);
   const autoFollowRef = useRef(true);
@@ -166,6 +172,7 @@ export default function TradingChart({
     setInspectingCandle(selectedCandleTimeRef.current != null);
   }, []);
   const [paneLayout, setPaneLayout] = useState([]);
+  const [legendExpanded, setLegendExpanded] = useState(false);
   const [indicatorReadouts, setIndicatorReadouts] = useState([]);
   const [isAtRealtime, setIsAtRealtime] = useState(true);
   const chartRightBars = mobileReference ? 10 : DEFAULT_RIGHT_BARS;
@@ -296,12 +303,12 @@ export default function TradingChart({
         chart.panes()[targetPane]?.setHeight?.(120);
         return;
       }
-      const result = calculateIndicatorData(indicator, bars, { instrument: indicatorInstrument });
+      const result = calculateIndicatorData(indicator, bars, { instrument: indicatorInstrument, tickSize: minMove, timeframe });
       if (!result) return;
       const colors = fallbackIndicatorColors[indicator.id] || ['#53c7ff', '#f0ad5c', '#b38cff'];
       const targetPane = result.kind === 'overlay' ? 0 : paneIndex++;
       const precision = targetPane === 0 || indicator.id === 'atr' ? decimals : indicator.id === 'macd' ? Math.min(8, decimals + 1) : 2;
-      const binding = { instanceId: indicator.instanceId, indicator, paneIndex: targetPane, precision, readouts: result.lines || [], lines: [], histogram: null };
+      const binding = { instanceId: indicator.instanceId, indicator, paneIndex: targetPane, precision, pendingTime: bars.at(-1).complete === false ? bars.at(-1).time : null, marks: result.marks, note: result.note, readouts: result.lines || [], lines: [], histogram: null };
       result.lines?.forEach((line, lineIndex) => {
         const visual = line.style || {};
         const series = chart.addSeries(LineSeries, {
@@ -311,7 +318,7 @@ export default function TradingChart({
           priceLineVisible: false,
           lastValueVisible: result.kind !== 'overlay',
           crosshairMarkerVisible: true,
-          title: line.label,
+          title: targetPane === 0 ? '' : line.label,
           priceFormat: { type: 'price', precision, minMove: targetPane === 0 ? minMove : 10 ** -precision },
           ...(result.min != null && result.max != null ? { autoscaleInfoProvider: () => ({ priceRange: { minValue: result.min, maxValue: result.max } }) } : {}),
         }, targetPane);
@@ -328,7 +335,8 @@ export default function TradingChart({
       }
       indicatorBindingsRef.current.push(binding);
     });
-    setIndicatorReadouts(indicatorBindingsRef.current.map(({ instanceId, precision, readouts }) => ({ instanceId, precision, readouts })));
+    marksRef.current?.refresh();
+    setIndicatorReadouts(indicatorBindingsRef.current.map(({ instanceId, precision, readouts, note }) => ({ instanceId, precision, readouts, note })));
     indicatorPanesRef.current = Math.max(0, paneIndex - 1);
     const oscillatorBindings = indicatorBindingsRef.current.filter(binding => binding.paneIndex > 0);
     const desiredHeights = oscillatorBindings.map(binding => Math.max(90, paneHeights.get(binding.instanceId) || 130));
@@ -360,15 +368,24 @@ export default function TradingChart({
         binding.volume.setData(bars.map(volumePoint));
         return;
       }
+      // Only the live candle changes between same-time ticks. The marks
+      // depend on completed candles and time boundaries, never its live close.
+      const last = bars.at(-1);
+      const pendingTime = last.complete === false ? last.time : null;
+      if (binding.marks && pendingTime != null && pendingTime === binding.pendingTime) return;
+      binding.pendingTime = pendingTime;
       const indicator = indicatorsRef.current.find(item => item.instanceId === binding.instanceId) || binding.indicator;
-      const result = calculateIndicatorData(indicator, bars, { instrument: indicatorInstrument });
+      const result = calculateIndicatorData(indicator, bars, { instrument: indicatorInstrument, tickSize: minMove, timeframe });
       if (!result) return;
+      binding.marks = result.marks;
+      binding.note = result.note;
       binding.readouts = result.lines || [];
       binding.lines.forEach(lineBinding => { const line = result.lines?.find(item => item.key === lineBinding.key); if (line) lineBinding.series.setData(line.data); });
       if (binding.histogram && result.histogram) binding.histogram.setData(result.histogram.map(point => ({ ...point, color: point.value >= 0 ? 'rgba(45,211,155,0.45)' : 'rgba(255,95,105,0.45)' })));
     });
-    if (indicatorBindingsRef.current.length) setIndicatorReadouts(indicatorBindingsRef.current.map(({ instanceId, precision, readouts }) => ({ instanceId, precision, readouts })));
-  }, [indicatorInstrument]);
+    if (indicatorBindingsRef.current.some(b => b.marks)) marksRef.current?.refresh();
+    if (indicatorBindingsRef.current.length) setIndicatorReadouts(indicatorBindingsRef.current.map(({ instanceId, precision, readouts, note }) => ({ instanceId, precision, readouts, note })));
+  }, [indicatorInstrument, minMove, timeframe]);
   const scheduleIndicatorUpdate = useCallback(() => {
     if (indicatorFrameRef.current) return;
     indicatorFrameRef.current = window.requestAnimationFrame(() => { indicatorFrameRef.current = null; updateIndicatorData(barsRef.current); });
@@ -508,6 +525,8 @@ export default function TradingChart({
           ...basisOptions,
         });
     seriesRef.current = series; marketLineRef.current = null; askLineRef.current = null; midLineRef.current = null; positionLinesRef.current = []; scaleAnchorLinesRef.current = []; setError('');
+    marksRef.current = priceActionPrimitive(indicatorBindingsRef);
+    series.attachPrimitive(marksRef.current);
     const timeScale = chart.timeScale();
     const visibleRangeHandler = () => {
       const range = timeScale.getVisibleLogicalRange();
@@ -703,7 +722,7 @@ export default function TradingChart({
       refreshDisplayBar();
     };
 
-    const loadOlderHistory = async () => {
+    const loadOlderHistory = async (batch = historyProfile.page) => {
       const paging = historyPagingRef.current;
       if (
         guestCandles
@@ -719,7 +738,7 @@ export default function TradingChart({
         return;
       }
 
-      const requestLimit = Math.min(1000, historyProfile.page, remainingCapacity);
+      const requestLimit = Math.min(1000, batch, remainingCapacity);
       const cursor = Number(paging.nextBefore);
       paging.loading = true;
 
@@ -857,6 +876,8 @@ export default function TradingChart({
       lastBarRef.current = null;
       barsRef.current = [];
       barsByTimeRef.current = new Map();
+      series.detachPrimitive(marksRef.current);
+      marksRef.current = null;
       chart.remove();
     };
   }, [symbol, timeframe, chartMode, chartRequestKey, refreshDisplayBar, renderIndicators, decimals, minMove, historyLimit, historyProfile.max, historyProfile.page, setRealtimeTracking, chartRightBars, mobileReference, desktopEnhanced, visibleBars, showAttributionLogo, compactContext, guestCandles, publicAccess]);
@@ -963,6 +984,25 @@ export default function TradingChart({
   }, [layoutRevision]);
 
   useEffect(() => { indicatorsRef.current = indicators; if (chartRef.current && barsRef.current.length) renderIndicators(chartRef.current, barsRef.current); }, [indicators, renderIndicators]);
+
+  // A prior UTC day can take 2,880 M1 candles. Page only when a study
+  // needs it, keeping the chart's existing capacity and viewport safeguards.
+  useEffect(() => {
+    if (readyKey !== chartRequestKey || guestCandles) return;
+    let cancelled = false;
+    const backfill = async () => {
+      for (let page = 0; page < 2; page++) {
+        const needsHistory = indicatorBindingsRef.current.some(b =>
+          ['pivots', 'previous'].includes(b.indicator.id) && b.note === 'Load a complete prior period');
+        if (cancelled || !needsHistory || !historyPagingRef.current.hasMore) break;
+        const before = barsRef.current.length;
+        await loadOlderHistoryRef.current?.(1000);
+        if (barsRef.current.length <= before) break;
+      }
+    };
+    void backfill();
+    return () => { cancelled = true; };
+  }, [indicators, readyKey, chartRequestKey, guestCandles]);
 
   useEffect(() => {
     const status = connection?.status || null;
@@ -1296,12 +1336,14 @@ export default function TradingChart({
     && instrument?.sessionOpen !== false
     && instrument?.isStale !== true;
 
-  const overlayIndicators = visibleIndicators.filter(indicator => ['ema', 'sma', 'vwap', 'bollinger'].includes(indicator.id));
-  const paneIndicators = visibleIndicators.filter(indicator => !['ema', 'sma', 'vwap', 'bollinger'].includes(indicator.id) && !(compactContext && indicator.id === 'volume'));
+  const overlayIndicators = visibleIndicators.filter(indicator => isOverlay(indicator.id));
+  const paneIndicators = visibleIndicators.filter(indicator => !isOverlay(indicator.id) && !(compactContext && indicator.id === 'volume'));
 
   const indicatorReadout = indicator => {
     const binding = indicatorReadouts.find(item => item.instanceId === indicator.instanceId);
     if (!binding) return null;
+    if (binding.note) return <span className="ml-1 opacity-80">· {binding.note}</span>;
+    if (['mfi', 'obv', 'vwap'].includes(indicator.id) && displayBar && !Number.isFinite(displayBar.volume)) return <span className="ml-1">· Volume unavailable</span>;
     return <span className="acg-indicator-values">{binding.readouts.map(line => {
       const value = indicatorValueAt(line.data, displayBar?.time);
       return <span key={line.key} style={{ color: line.style?.color || '#b5c3d5' }} title={line.label}>{Number.isFinite(value) ? value.toFixed(binding.precision) : '—'}</span>;
@@ -1446,14 +1488,21 @@ export default function TradingChart({
         </div>
       </div>}
       {!compactContext && overlayIndicators.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-x-1.5 gap-y-1 text-[9px] font-medium text-[#7F8A95]">
+        <div className="mt-1.5 text-[9px] font-medium text-[#7F8A95]">
+          <button type="button" className="pointer-events-auto rounded bg-black/75 px-2 py-1 text-[#becbd6] sm:hidden"
+            aria-expanded={legendExpanded} aria-label="Toggle indicator legend"
+            onPointerDown={stopIndicatorPointer} onClick={() => setLegendExpanded(v => !v)}>
+            ƒx {overlayIndicators.length} {legendExpanded ? '−' : '+'}
+          </button>
+          <div className={`${legendExpanded ? 'flex bg-black/80' : 'hidden'} flex-wrap gap-x-1.5 gap-y-1 sm:flex sm:bg-transparent`}>
           {overlayIndicators.map(indicator => (
             <span key={indicator.instanceId} className="group pointer-events-auto inline-flex h-6 items-center rounded px-1 hover:bg-black/72">
               <span>{indicatorLabel(indicator)}</span>
-              {!mobileReference && indicatorReadout(indicator)}
+              {(!mobileReference || STUDY_BY_ID.get(indicator.id)?.placement === 'marks') && indicatorReadout(indicator)}
               {showIndicatorControls && <IndicatorActions indicator={indicator} compact />}
             </span>
           ))}
+          </div>
         </div>
       )}
     </div>}
