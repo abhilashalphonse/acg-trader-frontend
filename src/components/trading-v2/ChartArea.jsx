@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, Magnet, Lock, Unlock, Pin } from 'lucide-react';
+import { isOverlay } from '../../utils/studyCatalog.js';
+import { indicatorVisibleOnTimeframe } from '../../utils/indicators.js';
 import TradingChart from '../TradingChart.jsx';
 import DrawingLayer from './DrawingLayer.jsx';
 import AgentDrawingSurface from '../ai/AgentDrawingSurface.jsx';
@@ -29,8 +31,6 @@ const MOBILE_HIDDEN_DRAWING_TOOLS = new Set([
 const toolGroups = DRAWING_TOOL_GROUPS.map(group =>
   group.map(id => [id, DRAWING_TOOL_ICONS[id], DRAWING_TOOL_LABELS[id]])
 );
-
-const oscillatorIds = new Set(['rsi', 'macd', 'atr', 'stochastic']);
 
 function validPlanPrice(value) {
   if (value === null || value === undefined || value === '') return null;
@@ -1550,7 +1550,7 @@ export default function ChartArea({
     onSelectTool('cursor');
   }, [mobileReference, auditMobilePalette, onSelectTool, selectedTool]);
 
-  const oscillatorCount = indicators.filter(item => item.visible !== false && oscillatorIds.has(item.id)).length;
+  const oscillatorCount = indicators.filter(item => indicatorVisibleOnTimeframe(item, chartTimeframe) && !isOverlay(item.id) && item.id !== 'volume').length;
   const priceScaleAnchors = useMemo(() => {
     const passive = [];
     const priority = [];

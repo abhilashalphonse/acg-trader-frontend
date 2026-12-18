@@ -1,5 +1,6 @@
 import React,{useMemo,useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import { createIndicator } from './utils/indicators.js';
 import DesktopTerminal from './components/trading-v2/DesktopTerminal.jsx';
 import {sampleWorkspaceReport} from '../tests/fixtures/aiWorkspaceReport.js';
 import HelpCenter from './help/HelpCenter.jsx';
@@ -93,6 +94,8 @@ function PositionsQA(){
  const market=pairedMarket||(symbol==='BTCUSD'?BTC:symbol==='XAUUSD'?GOLD:EURO);
  const accountOptions=accountReview?[ACCOUNT,...ACCOUNT_REVIEW_EXTRA]:[account];
  const markets=useMemo(()=>pairedMarket?[pairedMarket]:[EURO,BTC,GOLD],[]);
+ const [indicators,setIndicators]=useState([]);
+ const [stars,setStars]=useState([]);
  if(!publicReview)window.v4PositionsQA={
   get commands(){return commands;},
   get retries(){return retries;},
@@ -116,6 +119,12 @@ function PositionsQA(){
   ACG Trader V4 · FULL TERMINAL DESIGN REVIEW · Simulated account · No real market data · Actions affect mock data only
  </div>}
  <DesktopTerminal timeframe={paired?'1H':'30m'} staffAiPreview={agentDrawingReview} staffAiRuntime={drawingRuntime} aiReportFixture={import.meta.env.DEV?sampleWorkspaceReport:null} onOpenHelp={()=>setShowHelp(true)} readOnly={['BREACHED','CLOSED','DISABLED'].includes(account?.status)} market={market} tick={market} markets={markets} activeSymbol={symbol}
+  indicators={indicators} indicatorFavorites={stars} onIndicatorsChange={setIndicators}
+  onAddIndicator={id=>setIndicators(items=>[...items,createIndicator(id)])}
+  onRemoveIndicator={id=>setIndicators(items=>items.filter(x=>x.instanceId!==id))}
+  onToggleIndicator={id=>setIndicators(items=>items.map(x=>x.instanceId===id?{...x,visible:!x.visible}:x))}
+  onUpdateIndicator={(id,settings)=>setIndicators(items=>items.map(x=>x.instanceId===id?{...x,settings}:x))}
+  onToggleIndicatorFavorite={id=>setStars(items=>items.includes(id)?items.filter(x=>x!==id):[...items,id])}
   onSelectSymbol={setSymbol} account={account} accounts={accountOptions} activeAccountId={account.id}
   onSelectAccount={id=>{
     if(!accountReview)return false;

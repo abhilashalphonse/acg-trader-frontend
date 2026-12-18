@@ -134,7 +134,7 @@ export default function GuestMarketWorkspace(){
         watchlists={watchlists} onOpenTrade={select} onAddInstrument={()=>setMarketListOpen(true)} readOnly/>}</aside>}
       {libraryOpen&&<aside className="acg-guest-library" aria-label="Indicators">
         <div className="acg-guest-library-header"><strong>Indicators</strong><button type="button" aria-label="Close indicators" onClick={()=>setLibraryOpen(false)}><X size={17}/></button></div>
-        <IndicatorManager applied={indicators} favorites={favorites} focusInstanceId={focus} onAdd={add}
+        <IndicatorManager limit={12} applied={indicators} favorites={favorites} focusInstanceId={focus} onAdd={add}
          onRemove={remove} onToggleVisible={toggle} onUpdate={update} onToggleFavorite={id=>setFavorites(items=>items.includes(id)?items.filter(x=>x!==id):[...items,id])} onClearFocus={()=>setFocus(null)}/>
       </aside>}
     </main></>}

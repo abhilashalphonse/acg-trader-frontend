@@ -1,3 +1,6 @@
+import { STUDIES, STUDY_BY_ID } from './studyCatalog.js';
+import { technicalStudy } from './technicalStudies.js';
+import { priceAction } from './priceAction.js';
 import { canonicalDrawingTimeframe, canonicalTimeframeVisibility } from './drawingTools.js';
 
 const BASE_STYLE = { color: '#53c7ff', width: 2, lineStyle: 'solid' };
@@ -12,13 +15,18 @@ export const INDICATOR_LIBRARY = [
   { id: 'atr', name: 'ATR', category: 'Volatility', defaults: { period: 14, style: { ...BASE_STYLE, color: '#f0ad5c' }, timeframeVisibility: 'all' }, favorite: true },
   { id: 'stochastic', name: 'Stochastic', category: 'Momentum', defaults: { kPeriod: 14, dPeriod: 3, upperGuide: 80, lowerGuide: 20, style: { ...BASE_STYLE, color: '#58d5ff' }, signalStyle: { ...BASE_STYLE, color: '#ff7fbd' }, timeframeVisibility: 'all' }, favorite: false },
   { id: 'volume', name: 'Volume', category: 'Volume', defaults: { timeframeVisibility: 'all' }, favorite: true },
+  ...STUDIES,
 ];
 
 function mergeSettings(definition, overrides = {}) {
   const defaults = definition?.defaults || {};
+  const settings = { ...defaults, ...overrides };
+  for (const [key, , min, max, step] of definition?.fields || []) {
+    const n = Number(settings[key]);
+    settings[key] = Number.isFinite(n) && n >= min && n <= max && (step || Number.isInteger(n)) ? n : defaults[key];
+  }
   return {
-    ...defaults,
-    ...overrides,
+    ...settings,
     style: { ...(defaults.style || {}), ...(overrides.style || {}) },
     midStyle: { ...(defaults.midStyle || {}), ...(overrides.midStyle || {}) },
     signalStyle: { ...(defaults.signalStyle || {}), ...(overrides.signalStyle || {}) },
@@ -69,6 +77,11 @@ function indicatorWarmupBars(rawIndicator) {
   if (indicator.id === 'macd') return Math.max(100, Math.ceil((Number(s.slow) || 26) * 3 + (Number(s.signal) || 9)));
   if (indicator.id === 'stochastic') return Math.max(50, (Number(s.kPeriod) || 14) + (Number(s.dPeriod) || 3) + 40);
   if (indicator.id === 'vwap') return 500;
+  if (STUDY_BY_ID.get(indicator.id)?.placement === 'marks') return 1000;
+  if (indicator.id === 'ribbon') return s.slow * 3;
+  if (indicator.id === 'adx') return (s.period + s.smoothing) * 4;
+  if (indicator.id === 'stochrsi') return s.period * 4 + s.kPeriod + s.smoothK + s.dPeriod;
+  if (STUDY_BY_ID.has(indicator.id)) return Math.max(s.period || 20, s.atrPeriod || 0) * 4;
   return 0;
 }
 
@@ -218,7 +231,7 @@ function atrValues(bars, period) {
   return output;
 }
 
-function sessionMetadata(instrument) {
+export function sessionMetadata(instrument) {
   const timezone = instrument?.session?.timezone
     || instrument?.tradingSession?.timezone
     || instrument?.regularSession?.timezone
@@ -236,11 +249,12 @@ function sessionMetadata(instrument) {
   return { timezone: String(timezone || 'UTC'), start: String(start || '00:00') };
 }
 
+const sessionClocks = new Map();
 function zonedDateParts(time, timezone) {
   const date = new Date(Number(time) * 1000);
   if (Number.isNaN(date.getTime())) return null;
   try {
-    const formatter = new Intl.DateTimeFormat('en-CA', {
+    const formatter = sessionClocks.get(timezone) || new Intl.DateTimeFormat('en-CA', {
       timeZone: timezone,
       year: 'numeric',
       month: '2-digit',
@@ -249,6 +263,7 @@ function zonedDateParts(time, timezone) {
       minute: '2-digit',
       hourCycle: 'h23',
     });
+    sessionClocks.set(timezone, formatter);
     const parts = Object.fromEntries(formatter.formatToParts(date).filter(part => part.type !== 'literal').map(part => [part.type, part.value]));
     return {
       year: Number(parts.year),
@@ -262,8 +277,8 @@ function zonedDateParts(time, timezone) {
   }
 }
 
-function sessionDateKey(time, instrument) {
-  const { timezone, start } = sessionMetadata(instrument);
+function sessionDateKey(time, { timezone, start }) {
+  if (timezone === 'UTC' && start === '00:00') return Math.floor(time / 86400);
   const parts = zonedDateParts(time, timezone);
   if (!parts) return String(time);
   const [startHourRaw, startMinuteRaw] = start.split(':').map(Number);
@@ -276,11 +291,11 @@ function sessionDateKey(time, instrument) {
   return anchor.toISOString().slice(0, 10);
 }
 
-function sessionKey(time, reset = 'session', instrument = null) {
+function sessionKey(time, reset, session) {
   if (reset === 'none') return 'continuous';
   const numeric = Number(time);
   if (!Number.isFinite(numeric)) return String(time);
-  if (reset === 'session') return sessionDateKey(numeric, instrument);
+  if (reset === 'session') return sessionDateKey(numeric, session);
   const date = new Date(numeric * 1000);
   if (reset === 'utc-week') {
     const day = date.getUTCDay() || 7;
@@ -290,13 +305,23 @@ function sessionKey(time, reset = 'session', instrument = null) {
   return date.toISOString().slice(0, 10);
 }
 
+// Normalized historical bars keep their identity on live ticks. Cache only the
+// calendar key, never a price or volume, and let discarded bars be collected.
+const calendarCache = new WeakMap();
 function vwapValues(bars, source = 'hlc3', reset = 'session', instrument = null) {
   const prices = sourceValues(bars, source);
   let cumulativePV = 0;
   let cumulativeVolume = 0;
   let activeSession = null;
+  const session = sessionMetadata(instrument);
+  const scope = [reset, session.timezone, session.start].join('|');
   return bars.map((bar, index) => {
-    const nextSession = sessionKey(bar.time, reset, instrument);
+    const cached = calendarCache.get(bar);
+    let nextSession = cached?.key;
+    if (cached?.scope !== scope || cached?.time !== bar.time) {
+      nextSession = sessionKey(bar.time, reset, session);
+      calendarCache.set(bar, { time: bar.time, scope, key: nextSession });
+    }
     if (nextSession !== activeSession) {
       activeSession = nextSession;
       cumulativePV = 0;
@@ -337,6 +362,9 @@ export function calculateIndicatorData(rawIndicator, bars, context = {}) {
   const indicator = normalizeIndicator(rawIndicator);
   if (!indicator) return null;
   const settings = indicator.settings || {};
+  if (STUDY_BY_ID.get(indicator.id)?.placement === 'marks') {
+    return priceAction(indicator.id, bars, settings, { ...context, timeframe: canonicalDrawingTimeframe(context.timeframe) });
+  }
   const source = sourceValues(bars, settings.source || 'close');
 
   switch (indicator.id) {
@@ -398,6 +426,6 @@ export function calculateIndicatorData(rawIndicator, bars, context = {}) {
     case 'volume':
       return { kind: 'volume' };
     default:
-      return null;
+      return technicalStudy(indicator.id, bars, settings, source, { emaValues, atrValues, rsiValues, linePoints });
   }
 }
