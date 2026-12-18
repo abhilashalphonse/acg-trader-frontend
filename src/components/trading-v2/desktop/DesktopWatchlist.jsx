@@ -37,6 +37,7 @@ const MARKET_VIEWS = [
 ];
 const V4_MARKET_CATEGORIES = [
   ['forex','Forex'],
+  ['indices','Indices'],
   ['commodities','Commodities'],
   ['stocks','Stocks'],
   ['crypto','Crypto'],
