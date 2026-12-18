@@ -153,6 +153,15 @@ try {
   await mobile.touchscreen.tap(pane.x+pane.width-39,pane.y+170);
   await mobile.keyboard.press('Escape');
   const largeFib = mobile.locator('.acg-fib').last();
+  await mobile.touchscreen.tap(pane.x+140,pane.y+170);
+  const editor = mobile.locator('.acg-drawing-toolbar');
+  await editor.waitFor({timeout:3000});
+  assert.ok(await editor.evaluate(el => {
+    const header = document.querySelector('[data-acg-chart-series] .z-\\[70\\]');
+    return header && Number(getComputedStyle(el).zIndex) > Number(getComputedStyle(header).zIndex)
+      && getComputedStyle(el.parentElement).zIndex === 'auto';
+  }), 'Mobile drawing controls must stay above the instrument header');
+  await mobile.keyboard.press('Escape');
   await mobile.touchscreen.tap(pane.x+140,pane.y+210);
   await mobile.locator('[data-fib-selected="true"]').waitFor({timeout:3000});
   assert.equal(await largeFib.getAttribute('data-fib-selected'),'true','Tap between levels selects on mobile');

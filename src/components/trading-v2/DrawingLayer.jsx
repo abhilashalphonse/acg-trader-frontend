@@ -1152,10 +1152,11 @@ export default function DrawingLayer({
   };
 
   return (
-    <div className="pointer-events-none absolute left-0 top-0" style={{ width: coordinateApi?.plotSize?.().width || '100%', height: coordinateApi?.plotSize?.().height || '100%', zIndex: settingsOpen ? 60 : selected ? 40 : 16 }}>
+    <div className="acg-drawing-layer pointer-events-none absolute left-0 top-0" style={{ width: coordinateApi?.plotSize?.().width || '100%', height: coordinateApi?.plotSize?.().height || '100%' }}>
       <svg
         ref={svgRef}
-        className="size-full touch-none"
+        className="relative size-full touch-none"
+        style={{ zIndex: settingsOpen ? 60 : selected ? 40 : 16 }}
         onPointerMove={pointerMove}
         onPointerUp={finishPointer}
         onPointerCancel={cancelPointer}
