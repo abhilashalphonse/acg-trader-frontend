@@ -15,14 +15,32 @@ export const INDICATOR_DETAILS = {
   volume: ['Volume', 'Volume supplied by the instrument’s data feed.'],
 };
 
+export const abbreviations = {
+  ema: 'EMA', sma: 'SMA', vwap: 'VWAP', bollinger: 'BB', rsi: 'RSI', macd: 'MACD', atr: 'ATR',
+  stochastic: 'Stoch', hma: 'HMA', wma: 'WMA', keltner: 'KC', donchian: 'DC', adx: 'ADX / DMI',
+  cci: 'CCI', roc: 'ROC', obv: 'OBV', mfi: 'MFI', orb: 'ORB', structure: 'BOS / CHoCH',
+  fvg: 'FVG', orderblock: 'OB', equal: 'EQH / EQL',
+};
+
 export function searchIndicators(library, query, category, favorites = []) {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return library.filter(item => {
+  const needle = terms.join(' ');
+  const matches = library.filter(item => {
     if (category === 'Favorites' && !favorites.includes(item.id)) return false;
     if (!['All', 'Favorites'].includes(category) && item.category !== category) return false;
-    const searchable = [item.id, item.name, item.shortName, item.category, item.aliases, ...(INDICATOR_DETAILS[item.id] || [])].join(' ').toLowerCase();
+    const searchable = [item.id, item.name, abbreviations[item.id], item.shortName, item.category, item.aliases, ...(INDICATOR_DETAILS[item.id] || [])].join(' ').toLowerCase();
     return terms.every(term => searchable.includes(term));
   });
+  // Enter selects the first result. Exact symbols and names outrank substrings
+  // in descriptions, e.g. BB must never select "riBBon".
+  if (!needle) return matches;
+  const rank = item => {
+    const names = [item.id, abbreviations[item.id], INDICATOR_DETAILS[item.id]?.[0]].filter(Boolean).map(x => x.toLowerCase());
+    if (names.includes(needle)) return 0;
+    if (names.some(x => x.startsWith(needle))) return 1;
+    return names.some(x => x.includes(needle)) ? 2 : 3;
+  };
+  return matches.sort((a, b) => rank(a) - rank(b));
 }
 
 export function validateIndicatorSettings(id, settings) {

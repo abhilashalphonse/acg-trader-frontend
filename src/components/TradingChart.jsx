@@ -28,7 +28,7 @@ import {
 } from '../services/marketData.js';
 import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import { useTradingStore } from '../hooks/useTradingStore.js';
-import { calculateIndicatorData, indicatorVisibleOnTimeframe, requiredIndicatorHistory } from '../utils/indicators.js';
+import { calculateIndicatorData, indicatorVisibleOnTimeframe, requiredIndicatorHistory, sessionMetadata } from '../utils/indicators.js';
 import { volumePoint, volumeLabel, volumeValue } from '../utils/volumePresentation.js';
 import { instrumentDigits, instrumentTickSize } from '../utils/instrumentFormatting.js';
 import { drawingBarsBetween, drawingTimeToLogical, logicalToDrawingTime } from '../utils/drawingCoordinates.js';
@@ -52,6 +52,7 @@ const chartTokens = {
   crosshair: '#6f7075',
   crosshairLabel: '#1b1b1d',
 };
+const EMPTY_INDICATORS = [];
 const DEFAULT_BARS_BACK = 44;
 const DEFAULT_RIGHT_BARS = 7;
 const HISTORY_PREFETCH_BARS = 120;
@@ -68,6 +69,21 @@ const MOBILE_MAX_LOADED_BARS = 3_000;
 const fallbackIndicatorColors = {
   ema: ['#54c8ff'], sma: ['#f0c35c'], vwap: ['#b38cff'], bollinger: ['#65b6df', '#7f91a4', '#65b6df'], rsi: ['#b68cff'], atr: ['#f0ad5c'], macd: ['#55c8ff', '#ffb55f'], stochastic: ['#58d5ff', '#ff7fbd'],
 };
+
+const histogramPoint = point => ({ ...point, color: point.value >= 0 ? 'rgba(45,211,155,0.45)' : 'rgba(255,95,105,0.45)' });
+
+// A tick can replace just the last point. Rebuild on rollover, missing
+// volume, or a change to the set of defined points.
+function refreshStudySeries(series, previous, data, tickTime, format) {
+  const point = data.at(-1);
+  // Supertrend can also change the previous segment's color at a reversal.
+  const previousSegmentChanged = previous?.at(-2)?.color !== data.at(-2)?.color;
+  if (!previousSegmentChanged && point && point.time === tickTime && previous?.length === data.length && previous.at(-1)?.time === tickTime) {
+    series.update(format ? format(point) : point);
+  } else {
+    series.setData(format ? data.map(format) : data);
+  }
+}
 
 function chartLineStyle(value) {
   if (value === 'dashed') return LineStyle.Dashed;
@@ -106,7 +122,7 @@ export default function TradingChart({
   bidPrice = null,
   askPrice = null,
   positions = [],
-  indicators = [],
+  indicators = EMPTY_INDICATORS,
   onCoordinateApi = () => {},
   showBidAskLines = false,
   showMobileQuoteMarkers = false,
@@ -143,9 +159,9 @@ export default function TradingChart({
   const midLineRef = useRef(null);
   const positionLinesRef = useRef([]);
   const scaleAnchorLinesRef = useRef([]);
-  const indicatorSeriesRef = useRef([]);
+  const paneObserverRef = useRef(null);
   const indicatorBindingsRef = useRef([]);
-  const indicatorPanesRef = useRef(0);
+  const paneFrameRef = useRef(null);
   const indicatorsRef = useRef(indicators);
   const marksRef = useRef(null);
   const indicatorFrameRef = useRef(null);
@@ -190,27 +206,9 @@ export default function TradingChart({
   useEffect(() => { latestLiveCandleRef.current = liveCandle; }, [liveCandle]);
   const decimals = instrumentDigits(instrument);
   const minMove = instrumentTickSize(instrument);
-  const indicatorInstrument = useMemo(() => ({
-    session: instrument?.session || null,
-    tradingSession: instrument?.tradingSession || null,
-    regularSession: instrument?.regularSession || null,
-    sessionTimezone: instrument?.sessionTimezone || null,
-    exchangeTimezone: instrument?.exchangeTimezone || null,
-    timeZone: instrument?.timeZone || null,
-    timezone: instrument?.timezone || null,
-    sessionStart: instrument?.sessionStart || null,
-    marketOpen: instrument?.marketOpen || null,
-  }), [
-    instrument?.session,
-    instrument?.tradingSession,
-    instrument?.regularSession,
-    instrument?.sessionTimezone,
-    instrument?.exchangeTimezone,
-    instrument?.timeZone,
-    instrument?.timezone,
-    instrument?.sessionStart,
-    instrument?.marketOpen,
-  ]);
+  // A fresh quote can carry a new session object with unchanged values.
+  const { timezone, start } = sessionMetadata(instrument);
+  const indicatorInstrument = useMemo(() => ({ session: { timezone, start } }), [timezone, start]);
   const visibleIndicators = useMemo(() => indicators.filter(item => indicatorVisibleOnTimeframe(item, timeframe)), [indicators, timeframe]);
   const historyProfile = useMemo(() => {
     const desktop = typeof window === 'undefined' || window.matchMedia?.('(min-width: 1024px)')?.matches;
@@ -218,7 +216,10 @@ export default function TradingChart({
       ? { initial: DESKTOP_INITIAL_HISTORY, page: DESKTOP_HISTORY_PAGE, max: DESKTOP_MAX_LOADED_BARS }
       : { initial: MOBILE_INITIAL_HISTORY, page: MOBILE_HISTORY_PAGE, max: MOBILE_MAX_LOADED_BARS };
   }, []);
-  const historyLimit = useMemo(
+  // Keep the chart lifecycle and the initial candle cache independent of
+  // indicator edits. Additional warmup bars are prepended in place.
+  const historyLimit = historyProfile.initial;
+  const warmupTarget = useMemo(
     () => requiredIndicatorHistory(indicators, timeframe, { baseline: historyProfile.initial, max: 1000 }),
     [historyProfile.initial, indicators, timeframe],
   );
@@ -265,22 +266,68 @@ export default function TradingChart({
     return subscribeMarket({ quotes: [String(symbol).toUpperCase()], candles: [{ symbol: String(symbol).toUpperCase(), timeframe: backendTimeframe }] });
   }, [authenticated, backendTimeframe, subscribeMarket, symbol, guestCandles]);
 
-  const clearIndicatorSeries = useCallback(chart => {
-    if (!chart) return;
-    indicatorSeriesRef.current.forEach(series => { try { chart.removeSeries(series); } catch { /* disposed */ } });
-    indicatorSeriesRef.current = [];
-    indicatorBindingsRef.current = [];
-    for (let index = indicatorPanesRef.current; index >= 1; index -= 1) { try { if (chart.panes().length > index) chart.removePane(index); } catch { /* disposed */ } }
-    indicatorPanesRef.current = 0;
+  const syncPanes = useCallback(() => {
+    if (paneFrameRef.current != null) return;
+    paneFrameRef.current = window.requestAnimationFrame(() => {
+      paneFrameRef.current = null;
+      const chart = chartRef.current;
+      if (!chart || !hostRef.current) return;
+      const host = hostRef.current.getBoundingClientRect();
+      let top = 0;
+      const layout = chart.panes().map(pane => {
+        const rect = pane.getHTMLElement()?.getBoundingClientRect();
+        const height = rect?.height || pane.getHeight();
+        const item = { top: rect?.height ? rect.top - host.top : top, height, width: host.width };
+        top = item.top + height + 1;
+        return item;
+      });
+      setPaneLayout(old => old.length === layout.length && old.every((p, i) =>
+        p.top === layout[i].top && p.height === layout[i].height && p.width === layout[i].width) ? old : layout);
+    });
   }, []);
 
-  const renderIndicators = useCallback((chart, bars) => {
+  const renderIndicators = useCallback((chart, bars, editing = false) => {
     if (!chart || !bars?.length) return;
-    const availableHeight = chart.panes().reduce((sum, pane) => sum + pane.getHeight(), 0);
-    const paneHeights = new Map(indicatorBindingsRef.current.filter(binding => binding.paneIndex > 0).map(binding => [binding.instanceId, chart.panes()[binding.paneIndex]?.getHeight?.()]));
-    clearIndicatorSeries(chart);
+    const previous = indicatorBindingsRef.current;
+    const visible = indicatorsRef.current.filter(item => indicatorVisibleOnTimeframe(item, timeframe) && !(compactContext && item.id === 'volume'));
+    const panes = chart.panes();
+    const availableHeight = panes.reduce((sum, pane) => sum + pane.getHeight(), 0);
+    const paneHeights = new Map(previous.filter(b => b.paneIndex > 0).map(b => [b.instanceId, panes[b.paneIndex]?.getHeight()]));
+    const retained = new Map();
+    const range = editing && chart.timeScale().getVisibleLogicalRange();
+    // Removing a pane renumbers all panes below it. Reuse unchanged overlays
+    // and the unchanged prefix of oscillators. Retire the rest bottom-up.
+    if (editing) {
+      let nextPane = 1;
+      let prefix = true;
+      for (const indicator of visible) {
+        const binding = previous.find(b => b.instanceId === indicator.instanceId);
+        const same = binding && JSON.stringify(binding.indicator) === JSON.stringify(indicator);
+        if (isOverlay(indicator.id)) {
+          if (same) retained.set(indicator.instanceId, binding);
+        } else {
+          prefix = prefix && same && binding.paneIndex === nextPane;
+          if (prefix) retained.set(indicator.instanceId, binding);
+          nextPane++;
+        }
+      }
+    }
+    paneObserverRef.current?.disconnect();
+    for (const binding of [...previous].reverse()) {
+      if (retained.has(binding.instanceId)) continue;
+      if (binding.volume) chart.removeSeries(binding.volume);
+      if (binding.histogram) chart.removeSeries(binding.histogram);
+      for (const line of binding.lines) chart.removeSeries(line.series);
+    }
+    indicatorBindingsRef.current = [];
     let paneIndex = 1;
-    indicatorsRef.current.filter(item => indicatorVisibleOnTimeframe(item, timeframe) && !(compactContext && item.id === 'volume')).forEach(indicator => {
+    visible.forEach(indicator => {
+      const current = retained.get(indicator.instanceId);
+      if (current) {
+        indicatorBindingsRef.current.push(current);
+        if (current.paneIndex > 0) paneIndex++;
+        return;
+      }
       if (indicator.id === 'volume') {
         const targetPane = paneIndex++;
         const volume = chart.addSeries(HistogramSeries, {
@@ -289,7 +336,6 @@ export default function TradingChart({
         }, targetPane);
         volume.priceScale().applyOptions({ autoScale: true, scaleMargins: { top: 0.22, bottom: 0 } });
         volume.setData(bars.map(volumePoint));
-        indicatorSeriesRef.current.push(volume);
         indicatorBindingsRef.current.push({
           instanceId: indicator.instanceId,
           indicator,
@@ -299,8 +345,8 @@ export default function TradingChart({
           lines: [],
           histogram: null,
           volume,
+          lastTime: bars.at(-1).time,
         });
-        chart.panes()[targetPane]?.setHeight?.(120);
         return;
       }
       const result = calculateIndicatorData(indicator, bars, { instrument: indicatorInstrument, tickSize: minMove, timeframe });
@@ -308,7 +354,7 @@ export default function TradingChart({
       const colors = fallbackIndicatorColors[indicator.id] || ['#53c7ff', '#f0ad5c', '#b38cff'];
       const targetPane = result.kind === 'overlay' ? 0 : paneIndex++;
       const precision = targetPane === 0 || indicator.id === 'atr' ? decimals : indicator.id === 'macd' ? Math.min(8, decimals + 1) : 2;
-      const binding = { instanceId: indicator.instanceId, indicator, paneIndex: targetPane, precision, pendingTime: bars.at(-1).complete === false ? bars.at(-1).time : null, marks: result.marks, note: result.note, readouts: result.lines || [], lines: [], histogram: null };
+      const binding = { instanceId: indicator.instanceId, indicator, paneIndex: targetPane, precision, lastTime: bars.at(-1).time, needsPeriod: result.needsPeriod, pendingTime: bars.at(-1).complete === false ? bars.at(-1).time : null, marks: result.marks, note: result.note, readouts: result.lines || [], lines: [], histogram: null };
       result.lines?.forEach((line, lineIndex) => {
         const visual = line.style || {};
         const series = chart.addSeries(LineSeries, {
@@ -323,54 +369,53 @@ export default function TradingChart({
           ...(result.min != null && result.max != null ? { autoscaleInfoProvider: () => ({ priceRange: { minValue: result.min, maxValue: result.max } }) } : {}),
         }, targetPane);
         series.setData(line.data);
-        indicatorSeriesRef.current.push(series);
         binding.lines.push({ key: line.key, series });
         if (lineIndex === 0 && Array.isArray(result.guides)) result.guides.forEach(guide => series.createPriceLine({ price: guide, color: 'rgba(113,131,153,0.38)', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '' }));
       });
       if (result.kind === 'macd') {
         const histogram = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false, base: 0 }, targetPane);
-        histogram.setData((result.histogram || []).map(point => ({ ...point, color: point.value >= 0 ? 'rgba(45,211,155,0.45)' : 'rgba(255,95,105,0.45)' })));
-        indicatorSeriesRef.current.push(histogram);
+        binding.histogramData = result.histogram || [];
+        histogram.setData(binding.histogramData.map(histogramPoint));
         binding.histogram = histogram;
       }
       indicatorBindingsRef.current.push(binding);
     });
     marksRef.current?.refresh();
     setIndicatorReadouts(indicatorBindingsRef.current.map(({ instanceId, precision, readouts, note }) => ({ instanceId, precision, readouts, note })));
-    indicatorPanesRef.current = Math.max(0, paneIndex - 1);
+    if (range) chart.timeScale().setVisibleLogicalRange(range);
     const oscillatorBindings = indicatorBindingsRef.current.filter(binding => binding.paneIndex > 0);
-    const desiredHeights = oscillatorBindings.map(binding => Math.max(90, paneHeights.get(binding.instanceId) || 130));
+    const samePanes = oscillatorBindings.length === paneHeights.size &&
+      oscillatorBindings.every(binding => paneHeights.has(binding.instanceId));
+    const desiredHeights = oscillatorBindings.map(binding => paneHeights.get(binding.instanceId) || 130);
     const totalDesired = desiredHeights.reduce((sum, value) => sum + value, 0);
-    const oscillatorBudget = Math.min(totalDesired, availableHeight * 0.55);
-    chart.panes()[0]?.setStretchFactor?.(Math.max(1, availableHeight - oscillatorBudget));
-    oscillatorBindings.forEach((binding, index) => chart.panes()[binding.paneIndex]?.setStretchFactor?.(Math.max(1, desiredHeights[index] * oscillatorBudget / totalDesired)));
-    window.requestAnimationFrame(() => {
-      try {
-        let top = 0;
-        const layout = chart.panes().map((pane, index) => {
-          const height = Number(pane.getHeight?.()) || 0;
-          const item = { index, top, height };
-          top += height;
-          return item;
-        });
-        setPaneLayout(layout);
-      } catch {
-        setPaneLayout([]);
+    const oscillatorBudget = samePanes ? totalDesired : Math.min(totalDesired, availableHeight * 0.55);
+    if (!samePanes || oscillatorBindings.some(b => !retained.has(b.instanceId))) {
+      chart.panes()[0]?.setStretchFactor?.(Math.max(1, availableHeight - oscillatorBudget));
+      oscillatorBindings.forEach((binding, index) => chart.panes()[binding.paneIndex]?.setStretchFactor?.(Math.max(1, desiredHeights[index] * oscillatorBudget / totalDesired)));
+    }
+    if (typeof ResizeObserver === 'function' && oscillatorBindings.length) {
+      paneObserverRef.current ||= new ResizeObserver(syncPanes);
+      for (const pane of chart.panes()) {
+        const element = pane.getHTMLElement();
+        if (element) paneObserverRef.current.observe(element);
       }
-    });
-  }, [clearIndicatorSeries, compactContext, indicatorInstrument, timeframe, decimals, minMove]);
+    }
+    syncPanes();
+  }, [syncPanes, compactContext, indicatorInstrument, timeframe, decimals, minMove]);
 
   const updateIndicatorData = useCallback(bars => {
     if (!bars?.length) return;
     indicatorBindingsRef.current.forEach(binding => {
+      const last = bars.at(-1);
+      const tickTime = binding.lastTime === last.time ? last.time : null;
+      binding.lastTime = last.time;
       if (binding.volume) {
-        // Include whitespace for unavailable values so a previous bar is cleared.
-        binding.volume.setData(bars.map(volumePoint));
+        if (tickTime != null) binding.volume.update(volumePoint(last));
+        else binding.volume.setData(bars.map(volumePoint));
         return;
       }
       // Only the live candle changes between same-time ticks. The marks
       // depend on completed candles and time boundaries, never its live close.
-      const last = bars.at(-1);
       const pendingTime = last.complete === false ? last.time : null;
       if (binding.marks && pendingTime != null && pendingTime === binding.pendingTime) return;
       binding.pendingTime = pendingTime;
@@ -379,9 +424,17 @@ export default function TradingChart({
       if (!result) return;
       binding.marks = result.marks;
       binding.note = result.note;
+      binding.needsPeriod = result.needsPeriod;
+      for (const { key, series } of binding.lines) {
+        const previous = binding.readouts.find(line => line.key === key)?.data;
+        const data = result.lines?.find(line => line.key === key)?.data || [];
+        refreshStudySeries(series, previous, data, tickTime);
+      }
       binding.readouts = result.lines || [];
-      binding.lines.forEach(lineBinding => { const line = result.lines?.find(item => item.key === lineBinding.key); if (line) lineBinding.series.setData(line.data); });
-      if (binding.histogram && result.histogram) binding.histogram.setData(result.histogram.map(point => ({ ...point, color: point.value >= 0 ? 'rgba(45,211,155,0.45)' : 'rgba(255,95,105,0.45)' })));
+      if (binding.histogram && result.histogram) {
+        refreshStudySeries(binding.histogram, binding.histogramData, result.histogram, tickTime, histogramPoint);
+        binding.histogramData = result.histogram;
+      }
     });
     if (indicatorBindingsRef.current.some(b => b.marks)) marksRef.current?.refresh();
     if (indicatorBindingsRef.current.length) setIndicatorReadouts(indicatorBindingsRef.current.map(({ instanceId, precision, readouts, note }) => ({ instanceId, precision, readouts, note })));
@@ -791,7 +844,13 @@ export default function TradingChart({
         paging.loading = false;
       }
     };
-    loadOlderHistoryRef.current = loadOlderHistory;
+    // A scroll prefetch and a new study can ask for the same cursor.
+    // Wait for that page before deciding if enough history was loaded.
+    let pendingPage;
+    loadOlderHistoryRef.current = batch => {
+      pendingPage ??= loadOlderHistory(batch).finally(() => { pendingPage = null; });
+      return pendingPage;
+    };
 
     const crosshairHandler = param => {
       selectedCandleTimeRef.current = param?.time == null ? null : Number(param.time);
@@ -850,9 +909,10 @@ export default function TradingChart({
       if (indicatorFrameRef.current) window.cancelAnimationFrame(indicatorFrameRef.current);
       indicatorFrameRef.current = null;
       chart.unsubscribeCrosshairMove(crosshairHandler);
-      indicatorSeriesRef.current = [];
+      paneObserverRef.current?.disconnect();
+      if (paneFrameRef.current != null) window.cancelAnimationFrame(paneFrameRef.current);
+      paneFrameRef.current = null;
       indicatorBindingsRef.current = [];
-      indicatorPanesRef.current = 0;
       resizeObserver?.disconnect();
       window.removeEventListener('resize', settleResize);
       window.removeEventListener('orientationchange', settleResize);
@@ -983,7 +1043,7 @@ export default function TradingChart({
     };
   }, [layoutRevision]);
 
-  useEffect(() => { indicatorsRef.current = indicators; if (chartRef.current && barsRef.current.length) renderIndicators(chartRef.current, barsRef.current); }, [indicators, renderIndicators]);
+  useEffect(() => { indicatorsRef.current = indicators; if (chartRef.current && barsRef.current.length) renderIndicators(chartRef.current, barsRef.current, true); }, [indicators, renderIndicators]);
 
   // A prior UTC day can take 2,880 M1 candles. Page only when a study
   // needs it, keeping the chart's existing capacity and viewport safeguards.
@@ -991,9 +1051,9 @@ export default function TradingChart({
     if (readyKey !== chartRequestKey || guestCandles) return;
     let cancelled = false;
     const backfill = async () => {
-      for (let page = 0; page < 2; page++) {
-        const needsHistory = indicatorBindingsRef.current.some(b =>
-          ['pivots', 'previous'].includes(b.indicator.id) && b.note === 'Load a complete prior period');
+      for (let page = 0; page < (publicAccess ? 6 : 3); page++) {
+        const needsHistory = barsRef.current.length < warmupTarget ||
+          indicatorBindingsRef.current.some(b => b.needsPeriod);
         if (cancelled || !needsHistory || !historyPagingRef.current.hasMore) break;
         const before = barsRef.current.length;
         await loadOlderHistoryRef.current?.(1000);
@@ -1002,7 +1062,7 @@ export default function TradingChart({
     };
     void backfill();
     return () => { cancelled = true; };
-  }, [indicators, readyKey, chartRequestKey, guestCandles]);
+  }, [indicators, readyKey, chartRequestKey, guestCandles, warmupTarget, publicAccess]);
 
   useEffect(() => {
     const status = connection?.status || null;
@@ -1070,29 +1130,13 @@ export default function TradingChart({
   }, [refreshDisplayBar, chartMode, historyLimit, historyProfile.max, historyRecoveryRevision, renderIndicators, symbol, timeframe, guestCandles, publicAccess]);
 
   useEffect(() => {
-    const syncPaneLayout = () => {
-      try {
-        const chart = chartRef.current;
-        if (!chart) return;
-        let top = 0;
-        const layout = chart.panes().map((pane, index) => {
-          const height = Number(pane.getHeight?.()) || 0;
-          const item = { index, top, height };
-          top += height;
-          return item;
-        });
-        setPaneLayout(layout);
-      } catch {
-        // Pane controls are optional UI.
-      }
-    };
-    window.addEventListener('pointerup', syncPaneLayout);
-    window.addEventListener('resize', syncPaneLayout);
+    window.addEventListener('pointerup', syncPanes);
+    window.addEventListener('resize', syncPanes);
     return () => {
-      window.removeEventListener('pointerup', syncPaneLayout);
-      window.removeEventListener('resize', syncPaneLayout);
+      window.removeEventListener('pointerup', syncPanes);
+      window.removeEventListener('resize', syncPanes);
     };
-  }, [showIndicatorControls]);
+  }, [syncPanes]);
   useEffect(() => {
     chartRef.current?.priceScale('right').applyOptions({
       scaleMargins: mobileReference
@@ -1283,7 +1327,11 @@ export default function TradingChart({
     const previousLast = lastIndex >= 0 ? barsRef.current[lastIndex] : null;
     if (previousLast && liveCandle.time < previousLast.time) return;
 
-    const mergedBars = mergeLiveCandleIntoSeries(barsRef.current, liveCandle, historyProfile.max);
+    // The series is already normalized and sorted. Only its final candle can
+    // change here. Avoid normalizing thousands of historical bars per tick.
+    const tail = mergeLiveCandleIntoSeries(previousLast ? [previousLast] : [], liveCandle, 2);
+    const mergedBars = barsRef.current.slice(Math.max(0, lastIndex + tail.length - historyProfile.max), -1);
+    mergedBars.push(...tail);
     const next = mergedBars[mergedBars.length - 1];
     if (!next) return;
 
@@ -1305,7 +1353,10 @@ export default function TradingChart({
       barsByTimeRef.current.set(Number(next.time), next);
       seriesRef.current.update(toSeriesPoint(next, chartMode));
     }
-    refreshDisplayBar(); scheduleIndicatorUpdate(); if (shouldAutoFollow) chartRef.current?.timeScale().scrollToRealTime(); mergeLiveBarIntoCache(symbol, timeframe, next, historyLimit, publicAccess);
+    refreshDisplayBar();
+    if (dropped <= 0) scheduleIndicatorUpdate();
+    if (shouldAutoFollow && previousLast?.time !== next.time) chartRef.current?.timeScale().scrollToRealTime();
+    mergeLiveBarIntoCache(symbol, timeframe, next, historyLimit, publicAccess);
   }, [refreshDisplayBar, chartMode, historyLimit, historyProfile.max, liveCandle, scheduleIndicatorUpdate, updateIndicatorData, symbol, timeframe, publicAccess]);
 
   const ohlc = displayBar;
@@ -1360,17 +1411,16 @@ export default function TradingChart({
     event.stopPropagation();
     action();
   };
-  const IndicatorActions = ({ indicator, compact = false }) => (
+  const indicatorActions = (indicator, compact = true) => (
     <span
-      className="acg-indicator-actions pointer-events-auto relative z-[80] ml-1 inline-flex items-center gap-0.5 rounded bg-black/80 opacity-0 transition group-hover:opacity-100"
+      className="acg-indicator-actions pointer-events-auto relative z-[80] ml-1 inline-flex items-center gap-0.5 rounded bg-black/80 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100"
       onPointerDown={stopIndicatorPointer}
       onMouseDown={stopIndicatorPointer}
       onDoubleClick={stopIndicatorPointer}
     >
       <button
         type="button"
-        onPointerDown={event => runIndicatorAction(event, () => onToggleIndicator(indicator.instanceId))}
-        onClick={stopIndicatorPointer}
+        onClick={event => runIndicatorAction(event, () => onToggleIndicator(indicator.instanceId))}
         className={`grid ${compact ? 'size-5' : 'size-6'} place-items-center rounded text-[#71879a] hover:bg-white/[0.06] hover:text-[#dfe9f0] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#195be1]`}
         title={indicator.visible === false ? 'Show indicator' : 'Hide indicator'}
         aria-label={indicator.visible === false ? 'Show indicator' : 'Hide indicator'}
@@ -1379,8 +1429,7 @@ export default function TradingChart({
       </button>
       <button
         type="button"
-        onPointerDown={event => runIndicatorAction(event, () => onOpenIndicatorSettings(indicator.instanceId))}
-        onClick={stopIndicatorPointer}
+        onClick={event => runIndicatorAction(event, () => onOpenIndicatorSettings(indicator.instanceId))}
         className={`grid ${compact ? 'size-5' : 'size-6'} place-items-center rounded text-[#71879a] hover:bg-white/[0.06] hover:text-[#59c8ff] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#195be1]`}
         title="Indicator settings"
         aria-label="Indicator settings"
@@ -1389,8 +1438,7 @@ export default function TradingChart({
       </button>
       <button
         type="button"
-        onPointerDown={event => runIndicatorAction(event, () => onRemoveIndicator(indicator.instanceId))}
-        onClick={stopIndicatorPointer}
+        onClick={event => runIndicatorAction(event, () => onRemoveIndicator(indicator.instanceId))}
         className={`grid ${compact ? 'size-5' : 'size-6'} place-items-center rounded text-[#815f68] hover:bg-[#35151d] hover:text-[#ff7380] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#ff7380]`}
         title="Remove indicator"
         aria-label="Remove indicator"
@@ -1499,7 +1547,7 @@ export default function TradingChart({
             <span key={indicator.instanceId} className="group pointer-events-auto inline-flex h-6 items-center rounded px-1 hover:bg-black/72">
               <span>{indicatorLabel(indicator)}</span>
               {(!mobileReference || STUDY_BY_ID.get(indicator.id)?.placement === 'marks') && indicatorReadout(indicator)}
-              {showIndicatorControls && <IndicatorActions indicator={indicator} compact />}
+              {showIndicatorControls && indicatorActions(indicator)}
             </span>
           ))}
           </div>
@@ -1519,14 +1567,14 @@ export default function TradingChart({
       </button>
     )}
     {paneIndicators.map((indicator, index) => {
-      if (!showIndicatorControls && indicator.id !== 'volume') return null;
+      if (compactContext) return null;
       const pane = paneLayout[index + 1];
       if (!pane || pane.height <= 0) return null;
       return (
-        <div key={indicator.instanceId} className="group pointer-events-auto absolute left-2.5 z-[70] flex h-6 items-center rounded-md bg-black/72 px-1.5 text-[9px] font-semibold text-[#8fa1b1] shadow-[0_2px_10px_rgba(0,0,0,.28)] backdrop-blur-sm" style={{ top: Math.max(4, pane.top + 5) }}>
+        <div key={indicator.instanceId} className="group pointer-events-auto absolute left-2.5 z-[70] flex h-6 items-center rounded-md bg-black/72 px-1.5 text-[9px] font-semibold text-[#8fa1b1] shadow-[0_2px_10px_rgba(0,0,0,.28)] backdrop-blur-sm" data-study-pane={indicator.id} style={{ top: Math.max(4, pane.top + 3), maxWidth: 'calc(100% - 78px)', overflow: 'hidden', whiteSpace: 'nowrap' }}>
           <span>{indicator.id === 'volume' ? `${volumeLabel(ohlc)} · ${volumeValue(ohlc)}` : indicatorLabel(indicator)}</span>
-          {indicator.id !== 'volume' && indicatorReadout(indicator)}
-          {showIndicatorControls && <IndicatorActions indicator={indicator} compact />}
+          {indicator.id !== 'volume' && pane.width > 330 && indicatorReadout(indicator)}
+          {showIndicatorControls && indicatorActions(indicator)}
         </div>
       );
     })}

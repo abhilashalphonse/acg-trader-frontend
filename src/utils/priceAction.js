@@ -197,5 +197,6 @@ export function priceAction(id, bars, settings, { tickSize, timeframe }) {
     marks = structureMarks(id, bars, settings, tickSize > 0 ? tickSize : 1e-8);
     if (!marks.length) note = 'No confirmed setup';
   }
-  return { kind: 'overlay', lines: [], marks, note };
+  const needsPeriod = (id === 'pivots' || id === 'previous') && !marks.length && step <= (settings.anchor === 'week' ? 604800 : 86400);
+  return { kind: 'overlay', lines: [], marks, note, needsPeriod };
 }

@@ -1,6 +1,8 @@
 # ACG Trader indicator guide
 
-Open **Indicators** and search by name or abbreviation. Click a row to add it. The picker stays open so you can add more studies. Use the star to save a favorite without adding it. A checkmark means the study is already on the chart.
+Open **Indicators** and search by name or abbreviation. Click a row to add it. The picker stays open so you can add more studies. Use the star to save a favorite without adding it. A checkmark means the study is enabled. Select it again to edit it. A crossed-out eye means the study is hidden. Select it to show it again.
+
+Use **+** beside an existing study to add another copy. Volume has a single pane. If you have several copies, selecting the name opens their controls together. The library and **On chart** have separate search fields.
 
 On desktop, type into search, then press **Enter** for the first result or use **↑** and **↓** to choose another. Press **Esc** to close. Hover over a name for its description, or open its settings for details.
 

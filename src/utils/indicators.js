@@ -231,7 +231,7 @@ function atrValues(bars, period) {
   return output;
 }
 
-function sessionMetadata(instrument) {
+export function sessionMetadata(instrument) {
   const timezone = instrument?.session?.timezone
     || instrument?.tradingSession?.timezone
     || instrument?.regularSession?.timezone

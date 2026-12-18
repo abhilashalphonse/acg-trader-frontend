@@ -33,6 +33,12 @@ test('every study has distinct metadata, valid inputs and correctly assigned pan
   assert.equal(requiredIndicatorHistory([createIndicator('previous')], 'M1'), 1000);
 });
 
+test('keyboard search prioritizes exact abbreviations and names over partial matches', () => {
+  for (const [query, id] of [['BB', 'bollinger'], ['ob', 'orderblock'], ['Volume', 'volume'], [' RSI ', 'rsi'], ['ema', 'ema']]) {
+    assert.equal(searchIndicators(INDICATOR_LIBRARY, query, 'All')[0]?.id, id, query);
+  }
+});
+
 test('moving average windows, EMA ribbon and channels match hand calculations', () => {
   near(points('wma', up, { period: 3 })[0], 14 / 6);
   near(points('hma', up, { period: 4 })[0], 5);

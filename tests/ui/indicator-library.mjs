@@ -2,7 +2,8 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { mkdirSync } from 'node:fs';
-import { STUDIES } from '../../src/utils/studyCatalog.js';
+import { INDICATOR_LIBRARY } from '../../src/utils/indicators.js';
+import { INDICATOR_DETAILS } from '../../src/utils/chartToolSettings.js';
 
 const output = process.env.CHART_QA_OUTPUT || 'tests/ui/artifacts';
 mkdirSync(output, { recursive: true });
@@ -24,6 +25,26 @@ try {
   assert.ok(await page.locator('.study-list .study-scroll').evaluate(el => el.clientHeight >= 11 * el.firstElementChild.clientHeight));
   await page.waitForTimeout(300);
   await page.screenshot({ path: output + '/picker.png' });
+  const canvas = await page.locator('.fixture-chart canvas').first().elementHandle();
+  const assertStable = async () => assert.equal(await canvas.evaluate(el => el.isConnected), true, 'preserve the price chart');
+  const ema = 'Exponential Moving Average';
+  await click('Configure ' + ema);
+  await click('Cancel');
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Configure ' + ema);
+  await click('On chart');
+  await click('Hide EMA');
+  await click('Library');
+  await click('Show ' + ema);
+  await click('Add another ' + ema);
+  await click('Manage ' + ema);
+  assert.equal(await page.locator('.study-applied .acg-indicator-row').count(), 2);
+  await page.getByRole('button', { name: 'Edit EMA', exact: true }).last().click();
+  await page.getByLabel('Length', { exact: true }).fill('500');
+  await click('Apply');
+  assert.deepEqual(await page.evaluate(() => window.chartToolsQA.indicators.filter(i => i.id === 'ema').map(i => i.settings.period)), [20, 500]);
+  await page.getByRole('button', { name: 'Remove EMA', exact: true }).last().click();
+  await click('Library');
+  await assertStable();
   await click('Favorite Fair Value Gaps');
   await click('Favorites');
   assert.equal(await page.locator('.study-row').count(), 3);
@@ -33,8 +54,15 @@ try {
   await field.press('ArrowDown');
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Add Fair Value Gaps');
   await page.keyboard.press('Enter');
+  await click('Configure Fair Value Gaps');
+  await click('Cancel');
+  assert.equal(await field.inputValue(), 'FVG');
   await click('On chart');
+  await field.fill('FVG');
+  assert.equal(await page.locator('.study-applied .acg-indicator-row').count(), 1);
   await click('Remove FVG');
+  await assertStable();
+  assert.equal(await field.inputValue(), '');
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden', timeout: 1000 });
   await click('∑ Indicators');
@@ -42,8 +70,17 @@ try {
   await field.press('Enter');
   await click('On chart');
   await click('Remove FVG');
-  await page.mouse.click(15, 15);
+  const remove = page.getByRole('button', { name: 'Remove indicator', exact: true }).first();
+  const box = await remove.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  assert.equal(await page.evaluate(() => window.chartToolsQA.indicators.length), 2, 'dismiss without clicking a chart control beneath');
   await dialog.waitFor({ state: 'hidden' });
+  await remove.click({ button: 'right' });
+  assert.equal(await page.evaluate(() => window.chartToolsQA.indicators.length), 2);
+  await page.getByRole('button', { name: 'Indicator settings', exact: true }).first().press('Enter');
+  await page.getByLabel('Length', { exact: true }).waitFor();
+  await click('Cancel');
+  await click('Close indicators');
   await click('∑ Indicators');
   await click('ICT / SMC');
   assert.equal(await page.locator('.acg-indicator-row').count(), 7);
@@ -65,9 +102,10 @@ try {
   await click('Library');
   await click('All');
   const search = page.getByLabel('Search indicators');
-  for (const study of STUDIES) {
-    await search.fill(study.title);
-    await click('Add ' + study.title);
+  for (const study of INDICATOR_LIBRARY) {
+    const title = INDICATOR_DETAILS[study.id][0];
+    await search.fill(title);
+    await click('Add ' + title);
     await click('On chart');
     await click('Edit ' + study.name);
     await click('Style');
@@ -91,7 +129,18 @@ try {
   });
   await page.waitForTimeout(300);
   await page.screenshot({ path: output + '/trend.png' });
+  await assertStable();
+  const verifyPanes = async () => {
+    await page.waitForFunction(() => {
+      const labels = [...document.querySelectorAll('[data-study-pane]')];
+      const panes = [...document.querySelectorAll('.fixture-chart tr')].filter(row => row.querySelector('canvas') && row.clientHeight > 38);
+      return labels.length === 2 && panes.length === 3 && labels.every((el, i) =>
+        Math.abs(el.getBoundingClientRect().top - panes[i+1].getBoundingClientRect().top - 3) < 2);
+    });
+  };
+  await verifyPanes();
   await page.setViewportSize({ width: 360, height: 820 });
+  await verifyPanes();
   await click('Library');
   await click('ICT / SMC');
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -106,7 +155,45 @@ try {
   await page.screenshot({ path: output + '/mobile.png' });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
-  console.log('All 22 additions passed desktop controls and narrow layout checks.');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await page.waitForSelector('[data-acg-chart-history-ready="true"]');
+  await click('Close indicators');
+  const underCursor = async () => {
+    await page.mouse.move(405, 280);
+    await page.mouse.move(420, 280);
+    await page.waitForTimeout(140);
+    return page.getByTestId('chart-ohlc').textContent();
+  };
+  const initial = await underCursor();
+  await page.mouse.down();
+  await page.mouse.move(920, 280, { steps: 20 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  const panned = await underCursor();
+  assert.notEqual(panned, initial);
+  await click('∑ Indicators');
+  await click('Add Previous High & Low');
+  await click('Close indicators');
+  await page.waitForTimeout(500);
+  assert.doesNotMatch(await page.locator('.fixture-chart').innerText(), /Load a complete prior period/);
+  assert.equal(await underCursor(), panned, 'history prepends must preserve the candle under the cursor');
+  await page.mouse.move(5, 5);
+  const value = page.locator('.acg-indicator-values').first();
+  const before = await value.textContent();
+  await page.evaluate(async () => {
+    const { lastCandle, pushCandle } = window.chartToolsQA;
+    for (let i = 1; i <= 20; i++) {
+      const close = lastCandle.close + i * 0.00005;
+      pushCandle({ ...lastCandle, close, high: Math.max(close, lastCandle.high) });
+      await new Promise(requestAnimationFrame);
+    }
+  });
+  await page.waitForTimeout(150);
+  assert.notEqual(await value.textContent(), before, 'live study value must change');
+  assert.equal(await underCursor(), panned, 'ticks must not pull a panned chart back to realtime');
+  assert.deepEqual(errors, []);
+  console.log('Indicator actions, all 31 studies, responsive panes, panning, history and live updates passed.');
 } finally {
   await browser.close();
 }
