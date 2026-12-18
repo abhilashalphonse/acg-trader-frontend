@@ -11,7 +11,7 @@ const formatNumber = (value, digits = 2) => new Intl.NumberFormat('en-US', {
   maximumFractionDigits: digits,
 }).format(value);
 
-export function riskPositionReadout(drawing, riskMetrics = null) {
+export function riskPositionReadout(drawing, riskMetrics = null, digits = 2) {
   const entry = finite(drawing?.a?.price);
   const stop = finite(drawing?.b?.price);
   const target = finite(drawing?.riskTarget?.price);
@@ -27,10 +27,10 @@ export function riskPositionReadout(drawing, riskMetrics = null) {
   const quantity = finite(riskMetrics?.sizing?.requestedLots);
   const riskMoney = finite(riskMetrics?.sizing?.actualRisk);
   const sideValid = isLong ? target > entry && stop < entry : target < entry && stop > entry;
-  const displayPercent = value => value === null ? '—' : `${formatNumber(value)}%`;
+  const displayPercent = value => value === null ? '—' : value > 0 && value < 0.005 ? '<0.01%' : `${formatNumber(value)}%`;
 
-  const targetText = `Target  +${formatNumber(targetDistance)} (${displayPercent(targetPercent)})`;
-  const stopText = `Stop  −${formatNumber(stopDistance)} (${displayPercent(stopPercent)})`;
+  const targetText = `Target  +${formatNumber(targetDistance, digits)} (${displayPercent(targetPercent)})`;
+  const stopText = `Stop  −${formatNumber(stopDistance, digits)} (${displayPercent(stopPercent)})`;
   const rrText = rr === null ? 'R:R —' : `R:R ${formatNumber(rr)}`;
   const riskText = riskPct !== null ? `Risk ${displayPercent(riskPct)}` : 'Risk —';
   const qtyText = quantity !== null && quantity > 0 ? `Qty ${formatNumber(quantity)} lots` : null;
@@ -40,8 +40,26 @@ export function riskPositionReadout(drawing, riskMetrics = null) {
     entry, stop, target, targetDistance, stopDistance, targetPercent, stopPercent,
     rr, riskPct, quantity, riskMoney, sideValid,
     targetText, stopText, rrText, riskText, qtyText, centerText,
+    targetPercentText: displayPercent(targetPercent), stopPercentText: displayPercent(stopPercent),
     ready: sideValid && riskMetrics?.canCreateOrder === true,
   };
+}
+
+// Space readouts independently of the actual price anchors and drag handles.
+export function riskLabelRows(preferred, height) {
+  const rows = Object.entries(preferred).sort((a,b) => a[1] - b[1]);
+  const gap = Math.min(24, Math.max(0, (height - 29) / (rows.length - 1)));
+  let next = 4;
+  for (const row of rows) {
+    row[1] = Math.max(row[1], next);
+    next = row[1] + gap;
+  }
+  next = height - 25;
+  for (const row of rows.reverse()) {
+    row[1] = Math.min(row[1], next);
+    next = row[1] - gap;
+  }
+  return Object.fromEntries(rows);
 }
 
 export function clampRiskTag(centerX, y, label, maxWidth, maxHeight, fontSize = 10) {

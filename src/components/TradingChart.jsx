@@ -31,7 +31,7 @@ import { useTradingStore } from '../hooks/useTradingStore.js';
 import { calculateIndicatorData, indicatorVisibleOnTimeframe, requiredIndicatorHistory, sessionMetadata } from '../utils/indicators.js';
 import { volumePoint, volumeLabel, volumeValue } from '../utils/volumePresentation.js';
 import { instrumentDigits, instrumentTickSize } from '../utils/instrumentFormatting.js';
-import { drawingBarsBetween, drawingTimeToLogical, logicalToDrawingTime } from '../utils/drawingCoordinates.js';
+import { drawingBarsBetween, drawingLogicalToX, drawingTimeToLogical, logicalToDrawingTime } from '../utils/drawingCoordinates.js';
 import { ArrowRight, Eye, EyeOff, Settings2, X } from 'lucide-react';
 import ACGStartupLoader from './ACGStartupLoader.jsx';
 import { indicatorValueAt } from '../utils/chartToolSettings.js';
@@ -615,6 +615,13 @@ export default function TradingChart({
       plotSize() {
         return { width: timeScale.width(), height: chart.panes()[0]?.getHeight?.() || host.clientHeight };
       },
+      subscribePlotClick(handler) {
+        const click = ({ point, paneIndex }) => {
+          if (paneIndex === 0 && point) handler(point);
+        };
+        chart.subscribeClick(click);
+        return () => chart.unsubscribeClick(click);
+      },
       toData(point) {
         if (!point) return null;
         const x = Number(point.x);
@@ -629,7 +636,7 @@ export default function TradingChart({
           time = logicalToDrawingTime(logical, barsRef.current, timeframe);
         }
 
-        return Number.isFinite(Number(time)) ? { time: Number(time), price: Number(price) } : null;
+        return Number.isFinite(time) ? { time, price: Number(price) } : null;
       },
       toScreen(point) {
         if (!point || point.time == null || point.price == null) return null;
@@ -640,7 +647,7 @@ export default function TradingChart({
         let x = timeScale.timeToCoordinate(time);
         if (x == null || !Number.isFinite(Number(x))) {
           const logical = drawingTimeToLogical(time, barsRef.current, timeframe);
-          x = logical == null ? null : timeScale.logicalToCoordinate(logical);
+          x = drawingLogicalToX(timeScale, logical);
         }
 
         const y = series.priceToCoordinate(price);
@@ -717,7 +724,20 @@ export default function TradingChart({
       barsBetween(startTime, endTime) {
         return drawingBarsBetween(startTime, endTime, barsRef.current, timeframe);
       },
-      fitContent() { timeScale.fitContent(); },
+      forwardWheel(event) {
+        const chartElement = chart.chartElement();
+        if (compactContext || !chartElement.isConnected) return;
+        const forwarded = new WheelEvent('wheel', {
+          bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY,
+          deltaX: event.deltaX, deltaY: event.deltaY, deltaMode: event.deltaMode,
+          ctrlKey: event.ctrlKey, metaKey: event.metaKey, shiftKey: event.shiftKey,
+        });
+        if (!chartElement.dispatchEvent(forwarded)) event.preventDefault();
+      },
+      fitContent() {
+        chart.priceScale('right').applyOptions({ autoScale: true });
+        timeScale.fitContent();
+      },
       focusTime(time) {
         const numeric = Number(time);
         const logical = drawingTimeToLogical(numeric, barsRef.current, timeframe);
@@ -749,6 +769,8 @@ export default function TradingChart({
         window.addEventListener('pointerup', schedule);
         const observer = new ResizeObserver(schedule);
         observer.observe(host);
+        const pricePane = chart.panes()[0]?.getHTMLElement?.();
+        if (pricePane) observer.observe(pricePane);
         schedule();
         return () => {
           timeScale.unsubscribeVisibleLogicalRangeChange(schedule);

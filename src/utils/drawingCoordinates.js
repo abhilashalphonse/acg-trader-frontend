@@ -1,14 +1,25 @@
+import { canonicalDrawingTimeframe } from './drawingTools.js';
+
 const TIMEFRAME_SECONDS = Object.freeze({
   S1: 1, S5: 5, S15: 15, S30: 30,
   M1: 60, M5: 300, M15: 900, M30: 1800,
   H1: 3600, H4: 14400, D1: 86400, W1: 604800,
-  '1s': 1, '5s': 5, '15s': 15, '30s': 30,
-  '1m': 60, '5m': 300, '15m': 900, '30m': 1800,
-  '1H': 3600, '4H': 14400, '1D': 86400, '1W': 604800,
 });
 
 export function drawingTimeframeSeconds(value) {
-  return TIMEFRAME_SECONDS[String(value || '')] || 60;
+  return TIMEFRAME_SECONDS[canonicalDrawingTimeframe(value)] || 60;
+}
+
+// Lightweight Charts returns x=0 for non-integer logical positions. A saved
+// M1 anchor commonly falls between two H1 bars after a timeframe change.
+export function drawingLogicalToX(timeScale, logical) {
+  if (!Number.isFinite(logical)) return null;
+  const left = Math.floor(logical);
+  const x = timeScale.logicalToCoordinate(left);
+  if (!Number.isFinite(x)) return null;
+  if (left === logical) return x;
+  const next = timeScale.logicalToCoordinate(left + 1);
+  return Number.isFinite(next) ? x + (logical - left) * (next - x) : null;
 }
 
 function numericBars(bars = []) {
@@ -18,6 +29,7 @@ function numericBars(bars = []) {
 }
 
 export function logicalToDrawingTime(logical, bars = [], timeframe = 'M1') {
+  if (logical == null) return null;
   const index = Number(logical);
   if (!Number.isFinite(index)) return null;
 
@@ -41,6 +53,7 @@ export function logicalToDrawingTime(logical, bars = [], timeframe = 'M1') {
 }
 
 export function drawingTimeToLogical(time, bars = [], timeframe = 'M1') {
+  if (time == null) return null;
   const target = Number(time);
   if (!Number.isFinite(target)) return null;
 

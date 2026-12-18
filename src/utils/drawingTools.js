@@ -86,6 +86,44 @@ export function canonicalTimeframeVisibility(value) {
   return canonicalDrawingTimeframe(value)||'all';
 }
 
+export function fibonacciFromEnd(drawing) {
+  // Older manual drawings use the first anchor as zero. Preserve their labels.
+  return drawing.fibFromEnd ?? (drawing.createdBy === 'ai' && drawing.aiKind === 'FIBONACCI');
+}
+
+export function fibonacciPrice(drawing, level) {
+  const start = Number(drawing.a.price);
+  const end = Number(drawing.b.price);
+  const fraction = fibonacciFromEnd(drawing) ? 1 - level : level;
+  return start + (end - start) * fraction;
+}
+
+export function moveRiskHandle(drawing, handle, point, tickSize) {
+  const entry = Number(drawing.a.price);
+  const tick = Number(tickSize) > 0 ? Number(tickSize) : 1e-8;
+  const price = Number(point.price);
+  if (!Number.isFinite(price) || !Number.isFinite(entry)) return drawing;
+  if (handle === 'a') {
+    const shift = price - entry;
+    const b = { ...drawing.b, price: Number(drawing.b.price) + shift };
+    const riskTarget = drawing.riskTarget && {
+      ...drawing.riskTarget, time: b.time, price: Number(drawing.riskTarget.price) + shift,
+    };
+    return { ...drawing, a: point, b, riskTarget };
+  }
+  // Both outer handles describe the same edge. Crossing entry must never
+  // reflect the stop or target back away from the pointer.
+  const above = (handle === 'riskTarget') === (drawing.type === 'long-position');
+  const level = above ? Math.max(entry + tick, price) : Math.min(entry - tick, price);
+  const moved = { ...point, price: level };
+  return {
+    ...drawing,
+    b: handle === 'b' ? moved : { ...drawing.b, time: point.time },
+    riskTarget: handle === 'riskTarget' ? moved :
+      drawing.riskTarget && { ...drawing.riskTarget, time: point.time },
+  };
+}
+
 export function riskDrawingGeometry(type, entryPoint, pointerPoint, snapStep = null) {
   if (!isRiskDrawingTool(type) || !entryPoint || !pointerPoint) {
     return { b:pointerPoint||entryPoint||null, riskTarget:null };
@@ -97,7 +135,7 @@ export function riskDrawingGeometry(type, entryPoint, pointerPoint, snapStep = n
   const rawDistance=Math.abs(pointer-entry);
   const step=Number(snapStep);
   const fallback=Number.isFinite(step)&&step>0 ? step*10 : Math.max(Math.abs(entry)*0.001,0.0001);
-  const distance=Number.isFinite(rawDistance)&&rawDistance>0 ? rawDistance : fallback;
+  const distance=Number.isFinite(rawDistance)&&rawDistance>0 ? Math.max(rawDistance, step > 0 ? step : 0) : fallback;
   const isLong=type==='long-position';
   return {
     b:{...pointerPoint,price:isLong?entry-distance:entry+distance},
