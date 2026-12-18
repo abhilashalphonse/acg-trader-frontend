@@ -1056,13 +1056,17 @@ export default function TradingChart({
           indicatorBindingsRef.current.some(b => b.needsPeriod);
         if (cancelled || !needsHistory || !historyPagingRef.current.hasMore) break;
         const before = barsRef.current.length;
-        await loadOlderHistoryRef.current?.(1000);
+        // Minute charts need up to two full days. On longer intervals
+        // use smaller pages so a study doesn't request 1,000 hourly bars.
+        const minuteOrFaster = ['S1', 'S5', 'S15', 'S30', 'M1'].includes(timeframe);
+        const batch = minuteOrFaster ? 1000 : 320;
+        await loadOlderHistoryRef.current?.(batch);
         if (barsRef.current.length <= before) break;
       }
     };
     void backfill();
     return () => { cancelled = true; };
-  }, [indicators, readyKey, chartRequestKey, guestCandles, warmupTarget, publicAccess]);
+  }, [indicators, readyKey, chartRequestKey, guestCandles, warmupTarget, publicAccess, timeframe]);
 
   useEffect(() => {
     const status = connection?.status || null;
@@ -1339,6 +1343,11 @@ export default function TradingChart({
     const visibleRange = dropped > 0 ? chartRef.current?.timeScale().getVisibleLogicalRange() : null;
     barsRef.current = mergedBars;
     lastBarRef.current = next;
+    const rollover = previousLast?.time !== next.time;
+    if ((rollover || dropped > 0) && indicatorFrameRef.current != null) {
+      window.cancelAnimationFrame(indicatorFrameRef.current);
+      indicatorFrameRef.current = null;
+    }
     if (dropped > 0) {
       barsByTimeRef.current = new Map(mergedBars.map(bar => [Number(bar.time), bar]));
       seriesRef.current.setData(mergedBars.map(bar => toSeriesPoint(bar, chartMode)));
@@ -1352,10 +1361,13 @@ export default function TradingChart({
     } else {
       barsByTimeRef.current.set(Number(next.time), next);
       seriesRef.current.update(toSeriesPoint(next, chartMode));
+      // Publish a new timestamp and its indicator readouts in one render.
+      // Same-candle ticks can still share an animation frame.
+      if (rollover) updateIndicatorData(mergedBars);
+      else scheduleIndicatorUpdate();
     }
     refreshDisplayBar();
-    if (dropped <= 0) scheduleIndicatorUpdate();
-    if (shouldAutoFollow && previousLast?.time !== next.time) chartRef.current?.timeScale().scrollToRealTime();
+    if (shouldAutoFollow && rollover) chartRef.current?.timeScale().scrollToRealTime();
     mergeLiveBarIntoCache(symbol, timeframe, next, historyLimit, publicAccess);
   }, [refreshDisplayBar, chartMode, historyLimit, historyProfile.max, liveCandle, scheduleIndicatorUpdate, updateIndicatorData, symbol, timeframe, publicAccess]);
 

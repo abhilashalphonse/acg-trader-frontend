@@ -31,6 +31,7 @@ test('every study has distinct metadata, valid inputs and correctly assigned pan
     assert.ok(searchIndicators(INDICATOR_LIBRARY, query, 'All').some(x => x.id === id));
   }
   assert.equal(requiredIndicatorHistory([createIndicator('previous')], 'M1'), 1000);
+  assert.equal(requiredIndicatorHistory([createIndicator('previous'), createIndicator('vwap')], 'H1'), 160);
 });
 
 test('keyboard search prioritizes exact abbreviations and names over partial matches', () => {
@@ -65,6 +66,21 @@ test('oscillators wait for their own windows and handle flat ranges', () => {
   assert.deepEqual(k.data[0], { time: 5, value: 50 });
   assert.deepEqual(d.data[0], { time: 6, value: 50 });
   assert.equal(points('cci', [1, 1, 1].map(bar), { period: 3 })[0], 0);
+});
+
+test('VWAP distinguishes missing MT5 volume from zero and recovers at a session boundary', () => {
+  const bars = [10, 11, 12, 13, 14].map(bar);
+  bars[1].volume = 0;
+  bars[2].volume = null;
+  const partial = run('vwap', bars.slice(0, 2));
+  assert.equal(partial.needsPeriod, true);
+  assert.deepEqual(partial.lines[0].data.map(p => p.value), [10, 10]);
+  assert.equal(run('vwap', bars).note, 'Volume unavailable');
+  bars[4].time = 86400;
+  const next = run('vwap', bars);
+  assert.deepEqual(next.lines[0].data.map(p => p.value), [10, 10, 14]);
+  assert.equal(next.needsPeriod, false);
+  assert.equal(next.note, '');
 });
 
 test('OBV and money flow use the supplied volume and skip missing data', () => {

@@ -66,7 +66,7 @@ export function indicatorVisibleOnTimeframe(indicator, timeframe) {
   return visibility === active;
 }
 
-function indicatorWarmupBars(rawIndicator) {
+function indicatorWarmupBars(rawIndicator, timeframe) {
   const indicator = normalizeIndicator(rawIndicator);
   if (!indicator || indicator.visible === false) return 0;
   const s = indicator.settings || {};
@@ -76,8 +76,10 @@ function indicatorWarmupBars(rawIndicator) {
   if (indicator.id === 'rsi' || indicator.id === 'atr') return Math.max(50, (Number(s.period) || 14) * 4);
   if (indicator.id === 'macd') return Math.max(100, Math.ceil((Number(s.slow) || 26) * 3 + (Number(s.signal) || 9)));
   if (indicator.id === 'stochastic') return Math.max(50, (Number(s.kPeriod) || 14) + (Number(s.dPeriod) || 3) + 40);
-  if (indicator.id === 'vwap') return 500;
-  if (STUDY_BY_ID.get(indicator.id)?.placement === 'marks') return 1000;
+  // Session studies request more pages on demand when the anchor is absent.
+  const coarse = ['H1', 'H4', 'D1', 'W1'].includes(canonicalDrawingTimeframe(timeframe));
+  if (indicator.id === 'vwap') return coarse && s.sessionReset !== 'none' ? 160 : 500;
+  if (STUDY_BY_ID.get(indicator.id)?.placement === 'marks') return coarse ? 160 : 1000;
   if (indicator.id === 'ribbon') return s.slow * 3;
   if (indicator.id === 'adx') return (s.period + s.smoothing) * 4;
   if (indicator.id === 'stochrsi') return s.period * 4 + s.kPeriod + s.smoothK + s.dPeriod;
@@ -87,7 +89,7 @@ function indicatorWarmupBars(rawIndicator) {
 
 export function requiredIndicatorHistory(indicators = [], timeframe = null, { baseline = 160, max = 1000 } = {}) {
   const visible = (Array.isArray(indicators) ? indicators : []).filter(item => !timeframe || indicatorVisibleOnTimeframe(item, timeframe));
-  const required = visible.reduce((largest, indicator) => Math.max(largest, indicatorWarmupBars(indicator)), 0);
+  const required = visible.reduce((largest, indicator) => Math.max(largest, indicatorWarmupBars(indicator, timeframe)), 0);
   return Math.max(1, Math.min(max, Math.max(baseline, required)));
 }
 
@@ -313,6 +315,7 @@ function vwapValues(bars, source = 'hlc3', reset = 'session', instrument = null)
   let cumulativePV = 0;
   let cumulativeVolume = 0;
   let activeSession = null;
+  let missingVolume = false;
   const session = sessionMetadata(instrument);
   const scope = [reset, session.timezone, session.start].join('|');
   return bars.map((bar, index) => {
@@ -323,13 +326,18 @@ function vwapValues(bars, source = 'hlc3', reset = 'session', instrument = null)
       calendarCache.set(bar, { time: bar.time, scope, key: nextSession });
     }
     if (nextSession !== activeSession) {
+      missingVolume = false;
       activeSession = nextSession;
       cumulativePV = 0;
       cumulativeVolume = 0;
     }
     const price = prices[index];
-    const volume = Number(bar.volume);
-    if (!valid(price) || !Number.isFinite(volume) || volume <= 0) return cumulativeVolume > 0 ? cumulativePV / cumulativeVolume : null;
+    // An unavailable hour is different from a real zero-volume bar.
+    // Once a contribution is unknown the session average is unknown too.
+    const volume = bar.volume;
+    if (!valid(price) || !valid(volume) || volume < 0) missingVolume = true;
+    if (missingVolume) return null;
+    if (volume === 0) return cumulativeVolume > 0 ? cumulativePV / cumulativeVolume : null;
     cumulativePV += price * volume;
     cumulativeVolume += volume;
     return cumulativePV / cumulativeVolume;
@@ -377,8 +385,13 @@ export function calculateIndicatorData(rawIndicator, bars, context = {}) {
       return { kind: 'overlay', lines: [{ key: 'sma', label: `SMA ${settings.period}`, data: linePoints(bars, values), style: settings.style }] };
     }
     case 'vwap': {
-      const values = vwapValues(bars, settings.source || 'hlc3', settings.sessionReset || 'session', context.instrument || null);
-      return { kind: 'overlay', lines: [{ key: 'vwap', label: 'VWAP', data: linePoints(bars, values), style: settings.style }] };
+      const reset = settings.sessionReset || 'session';
+      const session = sessionMetadata(context.instrument);
+      const key = time => sessionKey(time, reset, session);
+      const needsPeriod = reset !== 'none' && key(bars[0].time - 1) === key(bars.at(-1).time);
+      const values = vwapValues(bars, settings.source || 'hlc3', reset, context.instrument);
+      const note = values.at(-1) == null ? 'Volume unavailable' : needsPeriod ? 'Partial history' : '';
+      return { kind: 'overlay', needsPeriod, note, lines: [{ key: 'vwap', label: 'VWAP', data: linePoints(bars, values), style: settings.style }] };
     }
     case 'bollinger': {
       const period = settings.period || 20;

@@ -16,7 +16,7 @@ On desktop, type into search, then press **Enter** for the first result or use *
 | Momentum | RSI, Stochastic RSI, MACD, Stochastic, CCI, ROC | The oscillator panes share the chart time scale. Values appear after their calculation windows fill. |
 | Price channels | Bollinger Bands, Keltner Channels, Donchian Channels | Bollinger uses standard deviation. Keltner uses ATR around an EMA. Donchian uses the highest high and lowest low including the current candle. |
 | Smoothing and volatility | SMA, EMA, HMA, WMA, ATR | HMA uses half the length rounded down and the square root rounded to the closest whole number. |
-| Volume | Volume, VWAP, OBV, MFI | Check the Volume label. The feed may provide tick counts instead of exchange volume. OBV starts from zero at the beginning of loaded history. |
+| Volume | Volume, VWAP, OBV, MFI | Check the Volume label. The feed may provide tick counts instead of exchange volume. OBV starts from zero at the beginning of loaded history. VWAP flags partial history. Missing volume makes the average unavailable until the next reset. |
 | Session levels | Previous High & Low, Traditional Pivot Points, Opening Range | Use a 1m or 5m chart to see the 15-minute opening range. |
 
 ## Intraday reference levels
