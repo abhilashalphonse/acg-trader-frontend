@@ -615,6 +615,13 @@ export default function TradingChart({
       plotSize() {
         return { width: timeScale.width(), height: chart.panes()[0]?.getHeight?.() || host.clientHeight };
       },
+      subscribePlotClick(handler) {
+        const click = ({ point, paneIndex }) => {
+          if (paneIndex === 0 && point) handler(point);
+        };
+        chart.subscribeClick(click);
+        return () => chart.unsubscribeClick(click);
+      },
       toData(point) {
         if (!point) return null;
         const x = Number(point.x);

@@ -372,7 +372,9 @@ function DrawingShape({
     }
     const style = drawing.style || DEFAULT_STYLE;
     return (
-      <g>
+      <g className="acg-fib" data-fib-selected={selected}>
+        <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className="acg-fib-guide pointer-events-none"
+          stroke={style.color} strokeDasharray="4 4" strokeOpacity={drawingOpacity(style)} />
         {rows.map(({level, price, y, column, labelY}) => {
           if (!Number.isFinite(y)) return null;
           const percent = `${Math.round(level * 1000) / 10}%`;
@@ -380,7 +382,8 @@ function DrawingShape({
           const labelX = Math.max(5, Math.min(left + 5, size.width - (compact ? 92 : label.length * 7) - 6)) + column * 44;
           return (
             <g key={level} data-fib-level={level} data-fib-price={price} data-ai-fibonacci-level={retracement?level:undefined} data-ai-fibonacci-price={retracement?price:undefined}>
-              <line x1={left} y1={y} x2={right} y2={y} stroke="transparent" strokeWidth="12" {...common}><title>{label}</title></line>
+              <line x1={left} y1={y} x2={right} y2={y} stroke="transparent" strokeWidth="20" strokeLinecap="round"
+                {...common} data-fib-hit="level"><title>{label}</title></line>
               <line
                 x1={left}
                 y1={y}
@@ -393,10 +396,13 @@ function DrawingShape({
                 vectorEffect="non-scaling-stroke"
                 className="pointer-events-none"
               />
-              {right > 0 && left < size.width && labelY != null &&
+              {right > 0 && left < size.width && labelY != null && <>
+                <rect x={labelX - 5} y={labelY - 17} width={compact ? 44 : label.length * 7 + 10}
+                  height="24" fill="transparent" {...common} data-fib-hit="label"><title>{label}</title></rect>
                 <text x={labelX} y={labelY} fill={chartTheme === 'light' ? '#38485c' : '#cbd5e1'}
                   stroke={chartTheme === 'light' ? '#fff' : '#101215'} strokeWidth="3" paintOrder="stroke"
-                  fontSize="11" className="pointer-events-none">{compact ? percent : label}</text>}
+                  fontSize="11" className="pointer-events-none">{compact ? percent : label}</text>
+              </>}
             </g>
           );
         })}
@@ -493,6 +499,26 @@ export default function DrawingLayer({
   const drawingCrosshairVisibleRef = useRef(false);
 
   const drawings = history.present;
+
+  useEffect(() => {
+    if (!interactionEnabled || disabled || tool !== 'cursor' || !coordinateApi?.subscribePlotClick) return;
+    const fibs = drawings.filter(d => d.type === 'fibonacci' && visibleDrawingOnTimeframe(d, timeframe));
+    if (!fibs.length) return;
+    // Let the chart distinguish a tap from a pan or pinch. A full-size SVG
+    // hit rectangle here would capture navigation and obscure other drawings.
+    return coordinateApi.subscribePlotClick(({x,y}) => {
+      const hit = fibs.findLast(d => {
+        const a = coordinateApi.toScreen(d.a);
+        const b = coordinateApi.toScreen(d.b);
+        return a && b && x >= Math.min(a.x,b.x) && x <= Math.max(a.x,b.x)
+          && y >= Math.min(a.y,b.y) && y <= Math.max(a.y,b.y);
+      });
+      if (!hit && !fibs.some(d => d.id === selectedId)) return;
+      setSelectedId(hit?.id ?? null);
+      setSettingsOpen(false);
+      setContextMenu(null);
+    });
+  }, [coordinateApi, drawings, timeframe, tool, disabled, interactionEnabled, selectedId]);
 
   useLayoutEffect(() => {
     creationGestureRef.current = null;
@@ -834,6 +860,10 @@ export default function DrawingLayer({
     }
 
     if (!drag || drag.pointerId !== event.pointerId) return;
+    if (drag.threshold) {
+      if (Math.hypot(screen.x - drag.startScreen.x, screen.y - drag.startScreen.y) < drag.threshold) return;
+      setDrag({ ...drag, threshold: 0 });
+    }
     event.preventDefault();
 
     replaceDrawingsLive(symbol, drawings.map(item => {
@@ -900,6 +930,7 @@ export default function DrawingLayer({
       id,
       mode: 'move',
       pointerId: event.pointerId,
+      threshold: drawing.type === 'fibonacci' ? (event.pointerType === 'touch' ? 8 : 4) : 0,
       startScreen: screen,
       original: { a: { ...drawing.a }, b: { ...(drawing.b || drawing.a) }, riskTarget: drawing.riskTarget ? { ...drawing.riskTarget } : null },
       before: cloneDrawings(drawings),

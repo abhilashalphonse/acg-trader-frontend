@@ -45,6 +45,15 @@ try {
   await esc();
   const mid = svg.locator('[data-fib-level="0.5"] line').first();
   const midY = Number(await mid.getAttribute('y1'));
+  const selectedFib = svg.locator('[data-fib-selected="true"]');
+  const label = await svg.locator('[data-fib-level="0.5"] text').boundingBox();
+  await drag(label.x + 12,label.y + 2,label.x + 14,label.y + 3);
+  assert.equal(await selectedFib.count(),1,'Label selects the Fib over a rectangle');
+  assert.deepEqual((await drawings()).at(-1).a,fib.a,'Small pointer jitter should not move the drawing');
+  await esc();
+  await page.mouse.click(x+480,y+midY+9);
+  await selectedFib.waitFor();
+  await esc();
   await sketch(350,midY+4,415,midY+38);
   assert.notDeepEqual((await drawings()).at(-1).a,fib.a);
   await page.keyboard.press('Control+z');
@@ -93,6 +102,25 @@ try {
   await page.waitForSelector('[data-acg-chart-history-ready=true]');
   assert.deepEqual(await drawings(),saved);
   assert.equal(Number(await zero.getAttribute('data-fib-price')),fib.a.price);
+  await page.getByRole('button',{name:'Close indicators',exact:true}).click();
+  await tool('Fibonacci retracement');
+  await sketch(725,510,1190,100);
+  await esc();
+  const original = await drawings();
+  const lastFib = svg.locator('.acg-fib').last();
+  const top = lastFib.locator('[data-fib-level="0"] line').first();
+  const originalX = Number(await top.getAttribute('x1'));
+  await page.mouse.click(x+850,y+145);
+  await selectedFib.waitFor();
+  assert.equal(await lastFib.getAttribute('data-fib-selected'),'true','Click between levels selects the Fib');
+  // The chart groups consecutive canvas clicks into a double-click for 500 ms.
+  await page.waitForTimeout(550);
+  await page.mouse.click(x+610,y+530);
+  await selectedFib.waitFor({state:'hidden'});
+  await sketch(850,145,960,145);
+  assert.notEqual(Number(await top.getAttribute('x1')),originalX,'Dragging between levels pans the chart');
+  assert.equal(await selectedFib.count(),0);
+  assert.deepEqual(await drawings(),original);
   const mobile = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   mobile.on('pageerror', e => errors.push(e.message));
   await mobile.goto(url + '?studies');
@@ -115,6 +143,20 @@ try {
       }
     }
   }
+  const touchSaved = await mobile.evaluate(() => window.chartToolsQA.drawings());
+  const touchLabel = await mobile.locator('[data-fib-level="0.5"] text').boundingBox();
+  await mobile.touchscreen.tap(touchLabel.x+8,touchLabel.y+3);
+  await mobile.locator('[data-fib-selected="true"]').waitFor({timeout:3000});
+  assert.deepEqual(await mobile.evaluate(() => window.chartToolsQA.drawings()),touchSaved);
+  await mobile.getByTitle('Fibonacci retracement',{exact:true}).tap();
+  await mobile.touchscreen.tap(pane.x+34,pane.y+510);
+  await mobile.touchscreen.tap(pane.x+pane.width-39,pane.y+170);
+  await mobile.keyboard.press('Escape');
+  const largeFib = mobile.locator('.acg-fib').last();
+  await mobile.touchscreen.tap(pane.x+140,pane.y+210);
+  await mobile.locator('[data-fib-selected="true"]').waitFor({timeout:3000});
+  assert.equal(await largeFib.getAttribute('data-fib-selected'),'true','Tap between levels selects on mobile');
+  assert.equal(await mobile.evaluate(() => window.chartToolsQA.drawings().length),4);
   assert.deepEqual(errors,[]);
   console.log('Drawing gestures, price scale, zoom, Fibonacci, long/short, undo/redo and reload passed.');
 } finally {

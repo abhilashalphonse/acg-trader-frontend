@@ -22,3 +22,12 @@
 @media(pointer:coarse){.acg-chart-tools .acg-tool-icon{width:40px;height:40px}.acg-chart-tools button{min-height:40px}.acg-chart-tools .acg-tool-colors button{width:36px;min-height:36px;height:36px}.acg-chart-tools .acg-tool-field :is(input,select),.acg-chart-tools .acg-tool-search input{font-size:16px;min-height:44px}.acg-indicator-actions{opacity:1}}
 @media(max-width:380px){.acg-indicator-row{gap:6px}.acg-tool-add span{display:none}.acg-tool-tabs button{padding:9px 8px}.acg-tool-footer{gap:6px}.acg-tool-button{padding:8px 9px}}
 @media(prefers-reduced-motion:reduce){.acg-chart-tools button{transition:none}}
+.acg-fib .acg-fib-guide { opacity: 0; }
+.acg-fib[data-fib-selected="true"] .acg-fib-guide { opacity: .8; }
+@media (hover: hover) {
+  .acg-fib:hover .acg-fib-guide { opacity: .8; }
+  .acg-fib:hover text { font-weight: 600; }
+}
+@media (pointer: coarse) {
+  .acg-fib [data-fib-hit="level"] { stroke-width: 28px; }
+}
