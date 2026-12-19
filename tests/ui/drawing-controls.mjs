@@ -5,6 +5,21 @@ import { chromium } from 'playwright';
 const url = process.env.CHART_QA_URL || 'http://127.0.0.1:5173/tests/fixtures/chart-tools.html';
 const browser = await chromium.launch({ channel:process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
 try {
+  // The guest chart uses the full tool catalog even at phone widths.
+  const guest = await browser.newPage({viewport:{width:390,height:740},isMobile:true,hasTouch:true});
+  await guest.goto(url + '?studies&rail=guest');
+  await guest.getByRole('button',{name:'Close indicators',exact:true}).tap();
+  const trash = guest.locator('[data-v4-drawing-control="delete"]');
+  const pos = await trash.boundingBox();
+  assert.ok(pos && pos.y >= 0 && pos.y + pos.height <= guest.viewportSize().height);
+  const catalog = guest.getByRole('region',{name:'Drawing and analysis tools'});
+  const distance = await catalog.evaluate(el => {
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop;
+  });
+  assert.ok(distance > 0, 'catalog must scroll independently');
+  assert.deepEqual(await trash.boundingBox(),pos);
+  await guest.close();
   for (const mobile of [false, true]) {
     const page = await browser.newPage({
       viewport:mobile ? {width:390,height:844} : {width:1280,height:800},

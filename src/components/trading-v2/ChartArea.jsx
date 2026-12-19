@@ -1694,6 +1694,7 @@ export default function ChartArea({
             })()
           ) : (
             <>
+              <section aria-label="Drawing and analysis tools" className="flex min-h-[42px] w-full flex-1 flex-col items-center gap-0.5 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         {visibleToolGroups.map((group, groupIndex) => (
                           <React.Fragment key={groupIndex}>
                             {groupIndex > 0 && <div className={`${desktopEnhanced ? 'my-1.5 w-6' : 'my-1 w-5'} h-px shrink-0 bg-white/[0.07]`} />}
@@ -1716,6 +1717,7 @@ export default function ChartArea({
                             ))}
                           </React.Fragment>
                         ))}
+              </section>
               <DrawingControls {...drawingControls}/>
             </>
           )}
