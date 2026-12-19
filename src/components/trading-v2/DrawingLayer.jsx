@@ -37,7 +37,6 @@ import {
   getDrawingSnapshot,
   patchDrawing,
   redoDrawings,
-  removeDrawing,
   replaceDrawingsLive,
   subscribeDrawings,
   undoDrawings,
@@ -466,7 +465,8 @@ export default function DrawingLayer({
   snapMode = 'off',
   snapStep = null,
   lockAll = false,
-  onDrawingCountChange = () => {},
+  onSelectionChange,
+  onDelete,
   instrument = null,
   account = null,
   riskPercent = 0.5,
@@ -476,7 +476,6 @@ export default function DrawingLayer({
   preserveChartCrosshair = false,
   v4DesktopEditor = false,
   chartTheme = 'dark',
-  onHiddenDrawingCountChange = () => {},
 }) {
   const svgRef = useRef(null);
   const creationGestureRef = useRef(null);
@@ -569,9 +568,9 @@ export default function DrawingLayer({
   }, [symbol, chartInstanceId]);
 
   useEffect(() => {
-    onDrawingCountChange(drawings.length);
-    onHiddenDrawingCountChange(drawings.filter(item => item.hidden).length);
-  }, [drawings, onDrawingCountChange, onHiddenDrawingCountChange]);
+    onSelectionChange?.(selectedId);
+    return () => onSelectionChange?.(null);
+  }, [selectedId, onSelectionChange]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -644,8 +643,14 @@ export default function DrawingLayer({
   }, [symbol]);
 
 
+  const deleteSelected = useCallback(() => {
+    if (!selectedId || disabled || lockAll || !interactionEnabled || drag || draft) return;
+    if (drawings.find(item => item.id === selectedId)?.locked) return;
+    onDelete?.([selectedId], history.revision);
+  }, [selectedId, disabled, lockAll, interactionEnabled, drag, draft, drawings, onDelete, history.revision]);
+
   useEffect(() => {
-    if (!interactionEnabled) return undefined;
+    if (!interactionEnabled || disabled) return undefined;
     const onKey = event => {
       const activeElement = document.activeElement;
       const tag = activeElement?.tagName;
@@ -685,16 +690,14 @@ export default function DrawingLayer({
         return;
       }
 
-      if (!editingText && selectedId && ['Delete', 'Backspace'].includes(event.key)) {
+      if (!editingText && selectedId && !activeElement?.closest?.('.acg-draw-flyout') && ['Delete', 'Backspace'].includes(event.key)) {
         event.preventDefault();
-        removeDrawing(symbol, selectedId);
-        setSelectedId(null);
-        setSettingsOpen(false);
+        deleteSelected();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [interactionEnabled, onToolChange, selectedId, symbol, tool, drag, draft, undo, redo]);
+  }, [interactionEnabled, disabled, onToolChange, selectedId, symbol, tool, drag, draft, undo, redo, deleteSelected]);
 
   const selected = useMemo(() => drawings.find(item => item.id === selectedId), [drawings, selectedId]);
   useEffect(() => {
@@ -950,14 +953,6 @@ export default function DrawingLayer({
   const patchSelected = patch => {
     if (!selectedId) return;
     patchDrawing(symbol, selectedId, patch);
-  };
-
-  const deleteSelected = () => {
-    if (!selectedId) return;
-    commit(current => current.filter(item => item.id !== selectedId));
-    setSelectedId(null);
-    setSettingsOpen(false);
-    setContextMenu(null);
   };
 
   const duplicateSelected = () => {
@@ -1250,7 +1245,7 @@ export default function DrawingLayer({
           <button type="button" disabled={lockAll} onClick={() => patchSelected({ locked: !selected.locked })} className={`grid size-7 shrink-0 place-items-center rounded-md ${selected.locked || lockAll ? 'bg-[#10202a] text-[#195be1]' : 'text-[#8194a7] hover:bg-white/[0.05]'} disabled:cursor-not-allowed disabled:opacity-50`} title={lockAll ? 'All drawings are locked' : selected.locked ? 'Unlock drawing' : 'Lock drawing'}>{selected.locked || lockAll ? <Lock size={13}/> : <LockOpen size={13}/>}</button>
           <button type="button" onClick={duplicateSelected} className="grid size-7 shrink-0 place-items-center rounded-md text-[#8194a7] hover:bg-white/[0.05] hover:text-white" title="Duplicate drawing"><Copy size={13}/></button>
           <button type="button" onClick={() => setSettingsOpen(value => !value)} className={`grid size-7 shrink-0 place-items-center rounded-md ${settingsOpen ? 'bg-[#10202a] text-[#195be1]' : 'text-[#8194a7] hover:bg-white/[0.05]'}`} title="Drawing properties"><Settings2 size={13}/></button>
-          <button type="button" onClick={deleteSelected} className="grid size-7 shrink-0 place-items-center rounded-md text-[#d76d77] hover:bg-[#35151d] hover:text-[#ff7b86]" title="Delete drawing"><Trash2 size={13}/></button>
+          <button type="button" onClick={deleteSelected} disabled={lockAll || selected.locked} className="disabled:opacity-40 disabled:cursor-not-allowed grid size-7 shrink-0 place-items-center rounded-md text-[#d76d77] hover:bg-[#35151d] hover:text-[#ff7b86]" title="Delete drawing"><Trash2 size={13}/></button>
           <button type="button" onClick={() => { setSelectedId(null); setSettingsOpen(false); }} className="grid size-7 shrink-0 place-items-center rounded-md text-[#8194a7] hover:bg-white/[0.05] hover:text-white" title="Deselect"><X size={13}/></button>
         </div>
       ))}
@@ -1271,7 +1266,7 @@ export default function DrawingLayer({
           <button type="button" onClick={() => moveSelectedLayer('front')} className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-[9px] text-[#a9b7c4] hover:bg-white/[0.04] hover:text-white"><span className="w-3 text-center">↑</span>Bring to front</button>
           <button type="button" onClick={() => moveSelectedLayer('back')} className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-[9px] text-[#a9b7c4] hover:bg-white/[0.04] hover:text-white"><span className="w-3 text-center">↓</span>Send to back</button>
           <div className="my-1 border-t border-white/[0.07]"/>
-          <button type="button" onClick={deleteSelected} className="flex w-full items-center gap-2 rounded px-2 py-2 text-left text-[9px] text-[#ff7380] hover:bg-[#35151d]"><Trash2 size={12}/>Delete</button>
+          <button type="button" onClick={deleteSelected} disabled={lockAll || selected.locked} className="disabled:opacity-40 disabled:cursor-not-allowed flex w-full items-center gap-2 rounded px-2 py-2 text-left text-[9px] text-[#ff7380] hover:bg-[#35151d]"><Trash2 size={12}/>Delete</button>
         </div>
       )}
 

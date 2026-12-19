@@ -4,6 +4,7 @@ import {
   cloneDrawings,
   commitDrawings,
   commitLiveDrawingTransaction,
+  deleteChartDrawings,
   getDrawingSnapshot,
   patchDrawing,
   redoDrawings,
@@ -59,6 +60,43 @@ test('drawing timeframe visibility respects scalar and array rules', () => {
   assert.equal(visibleDrawingOnTimeframe({ ...base, hidden: true }, 'M1'), false);
   assert.equal(visibleDrawingOnTimeframe({ ...base, timeframeVisibility: '5m' }, 'M5'), true);
   assert.equal(visibleDrawingOnTimeframe({ ...base, timeframeVisibility: ['1m', '1H'] }, 'H1'), true);
+});
+
+test('delete removes only visible unlocked drawings in one undoable step', () => {
+  const symbol = 'DELETE_VISIBLE';
+  const all = [line('a'), line('b'), { ...line('locked'), locked: true },
+    { ...line('other-frame'), timeframeVisibility: 'H4' }, { ...line('hidden'), hidden: true }];
+  const ids = all.map(item => item.id);
+  commitDrawings(symbol, all);
+  const before = getDrawingSnapshot(symbol);
+  const notice = deleteChartDrawings(symbol, 'M1', ids, before.revision);
+  assert.equal(notice.count, 2);
+  assert.equal(getDrawingSnapshot(symbol).revision, notice.revision);
+  assert.deepEqual(getDrawingSnapshot(symbol).present.map(d => d.id), ids.slice(2));
+  assert.equal(undoDrawings(symbol), true);
+  assert.deepEqual(getDrawingSnapshot(symbol).present.map(d => d.id), ids);
+  assert.equal(deleteChartDrawings(symbol, 'M1', ids, before.revision), null);
+  assert.equal(redoDrawings(symbol), true);
+  const after = getDrawingSnapshot(symbol);
+  assert.equal(deleteChartDrawings(symbol, 'M1', ids, after.revision), null);
+  assert.equal(getDrawingSnapshot(symbol), after);
+});
+
+test('deleted legacy drawings stay deleted after reload', async () => {
+  const previous = globalThis.window;
+  const symbol = 'DELETE_LEGACY';
+  const data = new Map([['acg-trader-drawings-v2:' + symbol + ':M1', JSON.stringify([line('old')])]]);
+  globalThis.window = { localStorage: { getItem: key => data.get(key), setItem: (key, v) => data.set(key, v) } };
+  try {
+    const before = getDrawingSnapshot(symbol);
+    assert.equal(before.present.length, 1);
+    deleteChartDrawings(symbol, 'M1', ['old'], before.revision);
+    const reloaded = await import('../src/utils/drawingStore.js?test-reload');
+    assert.deepEqual(reloaded.getDrawingSnapshot(symbol).present, []);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
 });
 
 

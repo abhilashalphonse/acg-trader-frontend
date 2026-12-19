@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, Magnet, Lock, Unlock, Pin } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import DrawingControls, { DrawingUndo } from './DrawingControls.jsx';
 import { isOverlay } from '../../utils/studyCatalog.js';
 import { indicatorVisibleOnTimeframe } from '../../utils/indicators.js';
 import TradingChart from '../TradingChart.jsx';
 import DrawingLayer from './DrawingLayer.jsx';
 import AgentDrawingSurface from '../ai/AgentDrawingSurface.jsx';
-import { commitDrawings } from '../../utils/drawingStore.js';
+import { commitDrawings, deleteChartDrawings } from '../../utils/drawingStore.js';
 import V4FullTerminalOrders from './v4/V4FullTerminalOrders.jsx';
 import { formatInstrumentPrice, instrumentPipSize } from '../../utils/instrumentFormatting.js';
 import { positionCloseAvailability } from '../../utils/marketExecutionAvailability.js';
@@ -1515,8 +1515,13 @@ export default function ChartArea({
   const [lockAllDrawings, setLockAllDrawings] = useState(false);
   const [keepDrawingTool, setKeepDrawingTool] = useState(false);
   const drawingKey = drawingStorageSymbol || symbol;
-  const [drawingCount, setDrawingCount] = useState(0);
-  const [hiddenDrawingCount, setHiddenDrawingCount] = useState(0);
+  const [selectedDrawingId, setSelectedDrawingId] = useState(null);
+  const [deletion, setDeletion] = useState(null);
+  const deleteFromChart = useCallback((ids, revision) => {
+    if (tradePlan || lockAllDrawings || !showDrawings || !drawingInteractionEnabled) return;
+    const notice = deleteChartDrawings(drawingKey, chartTimeframe, ids, revision);
+    if (notice) setDeletion(notice);
+  }, [tradePlan, lockAllDrawings, showDrawings, drawingInteractionEnabled, drawingKey, chartTimeframe]);
   const [narrowMobile, setNarrowMobile] = useState(() => (
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 430px)').matches : false
   ));
@@ -1530,7 +1535,19 @@ export default function ChartArea({
     return () => media.removeEventListener?.('change', onChange);
   }, []);
 
-  const cycleDrawingSnap = () => setDrawingSnap(current => current === 'off' ? 'weak' : current === 'weak' ? 'strong' : 'off');
+  const drawingControls = {
+    drawingKey, symbol, timeframe: chartTimeframe,
+    selectedId: selectedDrawingId, onDelete: deleteFromChart,
+    tradePlanActive: Boolean(tradePlan) || !drawingInteractionEnabled,
+    showDrawings, onToggleVisibility: () => setShowDrawings(value => !value),
+    onRestoreHiddenDrawings: () => {
+      commitDrawings(drawingKey, current => current.map(item => item.hidden ? { ...item, hidden: false } : item));
+      setShowDrawings(true);
+    },
+    drawingSnap, onSnapChange: setDrawingSnap,
+    lockAllDrawings, onToggleLock: () => setLockAllDrawings(value => !value),
+    keepDrawingTool, onTogglePin: () => setKeepDrawingTool(value => !value),
+  };
 
   const mobileReference = drawingToolbarOverlay && narrowMobile;
   const auditMobilePalette = auditMobile && drawingToolbarOverlay;
@@ -1658,22 +1675,7 @@ export default function ChartArea({
                 setShowDrawings(true);
                 onSelectTool(id);
               }}
-              tradePlanActive={Boolean(tradePlan)}
-              drawingCount={drawingCount}
-              showDrawings={showDrawings}
-              onToggleVisibility={() => setShowDrawings(value => !value)}
-              hiddenDrawingCount={hiddenDrawingCount}
-              onRestoreHiddenDrawings={() => {
-                commitDrawings(drawingKey, current => current.map(item => item.hidden ? {...item,hidden:false} : item));
-                setHiddenDrawingCount(0);
-                setShowDrawings(true);
-              }}
-              drawingSnap={drawingSnap}
-              onCycleSnap={cycleDrawingSnap}
-              lockAllDrawings={lockAllDrawings}
-              onToggleLock={() => setLockAllDrawings(value => !value)}
-              keepDrawingTool={keepDrawingTool}
-              onTogglePin={() => setKeepDrawingTool(value => !value)}
+              {...drawingControls}
             />
           ) : compactContext ? (
             compactTool && (() => {
@@ -1699,7 +1701,6 @@ export default function ChartArea({
                               <button
                                 key={id}
                                 type="button"
-                                title={label}
                                 onClick={() => {
                                   if (tradePlan) return;
                                   setShowDrawings(true);
@@ -1715,12 +1716,7 @@ export default function ChartArea({
                             ))}
                           </React.Fragment>
                         ))}
-                        <div className={`${desktopEnhanced ? 'my-1.5 w-6' : 'my-1 w-5'} h-px shrink-0 bg-white/[0.07]`} />
-                        <button type="button" onClick={() => setShowDrawings(value => !value)} className={`relative grid ${desktopEnhanced ? 'size-[40px]' : focusMode ? 'size-[34px]' : 'size-[32px]'} shrink-0 place-items-center rounded-md transition ${showDrawings ? 'text-[#77838f] hover:bg-white/[0.055] hover:text-[#eef3f7]' : 'bg-[#10202a] text-[#195be1]'}`} title={showDrawings ? 'Hide all drawings' : 'Show all drawings'}>{showDrawings ? <Eye size={desktopEnhanced ? 18 : 14}/> : <EyeOff size={desktopEnhanced ? 18 : 14}/>}<span className="absolute bottom-0.5 right-0.5 min-w-3 rounded bg-black/75 px-0.5 text-center text-[6px] font-black leading-3 text-[#72879a]">{drawingCount}</span></button>
-                        <button type="button" onClick={cycleDrawingSnap} disabled={Boolean(tradePlan)} className={`relative grid ${desktopEnhanced ? 'size-[40px]' : focusMode ? 'size-[34px]' : 'size-[32px]'} shrink-0 place-items-center rounded-md transition ${drawingSnap !== 'off' ? 'bg-[#10202a] text-[#195be1]' : 'text-[#77838f] hover:bg-white/[0.055] hover:text-[#eef3f7]'} disabled:opacity-30`} title={drawingSnap === 'off' ? 'Magnet off — click for weak OHLC snapping' : drawingSnap === 'weak' ? 'Weak OHLC magnet — click for strong' : 'Strong OHLC magnet — click to turn off'}><Magnet size={desktopEnhanced ? 18 : 15}/>{drawingSnap !== 'off' && <span className="absolute bottom-0.5 right-1 text-[6px] font-black leading-none text-[#195be1]">{drawingSnap === 'strong' ? 'S' : 'W'}</span>}</button>
-                        <button type="button" onClick={() => setLockAllDrawings(value => !value)} disabled={Boolean(tradePlan)} className={`grid ${desktopEnhanced ? 'size-[40px]' : focusMode ? 'size-[34px]' : 'size-[32px]'} shrink-0 place-items-center rounded-md transition ${lockAllDrawings ? 'bg-[#10202a] text-[#195be1]' : 'text-[#77838f] hover:bg-white/[0.055] hover:text-[#eef3f7]'} disabled:opacity-30`} title={lockAllDrawings ? 'Unlock drawing movement' : 'Lock all drawing movement'}>{lockAllDrawings ? <Lock size={desktopEnhanced ? 18 : 14}/> : <Unlock size={desktopEnhanced ? 18 : 14}/>}</button>
-                        <button type="button" onClick={() => setKeepDrawingTool(value => !value)} disabled={Boolean(tradePlan) || selectedTool === 'cursor'} className={`relative grid ${desktopEnhanced ? 'size-[40px]' : focusMode ? 'size-[34px]' : 'size-[32px]'} shrink-0 place-items-center rounded-md transition ${keepDrawingTool ? 'bg-[#10202a] text-[#195be1]' : 'text-[#77838f] hover:bg-white/[0.055] hover:text-[#eef3f7]'} disabled:opacity-25`} title="Keep selected drawing tool active"><Pin size={desktopEnhanced ? 18 : 14}/>{keepDrawingTool && <span className="absolute bottom-1 right-1 size-1 rounded-full bg-[#195be1]"/>}</button>
-              
+              <DrawingControls {...drawingControls}/>
             </>
           )}
         </aside>
@@ -1774,23 +1770,11 @@ export default function ChartArea({
             setShowDrawings(true);
             onSelectTool(id);
           }}
-          tradePlanActive={Boolean(tradePlan)}
-          drawingCount={drawingCount}
-          hiddenDrawingCount={hiddenDrawingCount}
-          showDrawings={showDrawings}
-          onToggleVisibility={() => setShowDrawings(value => !value)}
-          onRestoreHiddenDrawings={() => {
-            commitDrawings(drawingKey, current => current.map(item => item.hidden ? { ...item, hidden: false } : item));
-            setHiddenDrawingCount(0);
-            setShowDrawings(true);
-          }}
-          drawingSnap={drawingSnap}
-          onCycleSnap={cycleDrawingSnap}
-          lockAllDrawings={lockAllDrawings}
-          onToggleLock={() => setLockAllDrawings(value => !value)}
-          keepDrawingTool={keepDrawingTool}
-          onTogglePin={() => setKeepDrawingTool(value => !value)}
+          {...drawingControls}
         />}
+        {deletion?.symbol === drawingKey && !tradePlan && drawingInteractionEnabled && (
+          <DrawingUndo notice={deletion} dismiss={setDeletion}/>
+        )}
         {!compactContext && showDrawings && <DrawingLayer
           symbol={drawingKey}
           timeframe={chartTimeframe}
@@ -1802,8 +1786,8 @@ export default function ChartArea({
           snapMode={drawingSnap}
           snapStep={instrumentPipSize(instrument)}
           lockAll={lockAllDrawings}
-          onDrawingCountChange={setDrawingCount}
-          onHiddenDrawingCountChange={setHiddenDrawingCount}
+          onSelectionChange={setSelectedDrawingId}
+          onDelete={deleteFromChart}
           v4DesktopEditor={v4AuditLayer && !compactContext && !mobileReference}
           chartTheme={chartCanvasTheme}
           instrument={instrument}

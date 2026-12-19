@@ -770,7 +770,7 @@ try{
  const rail=page.locator('[data-v4-drawing-toolbar="true"]');
  await rail.waitFor();
  eq(await rail.locator('[data-v4-drawing-tool]').count(),13,'V4 rail keeps all original thirteen drawing tools');
- eq(await rail.locator('[data-v4-drawing-control]').count(),4,'V4 rail keeps exactly four existing drawing controls');
+ eq(await rail.locator('[data-v4-drawing-control]').count(),5,'drawing controls include delete');
  for(const groupName of ['Cursor','Lines','Analysis','Annotations']){
    eq(await rail.getByRole('group',{name:groupName}).count(),1,`Rail group: ${groupName}`);
  }
@@ -778,7 +778,7 @@ try{
  eq(await rail.locator('[data-v4-drawing-section="analysis"] button').count(),4,'ruler, Fibonacci, Long and Short Risk tools retained');
  eq(await rail.locator('[data-v4-drawing-section="annotations"] button').count(),2,'Rectangle and Text are annotation tools');
  eq(await rail.locator('[data-v4-drawing-tool="cursor"]').getAttribute('aria-pressed'),'true','crosshair begins selected');
- eq(await rail.locator('[data-v4-drawing-control="pin"]').isDisabled(),true,'pin is disabled while cursor is selected');
+ eq(await rail.locator('[data-v4-drawing-control="pin"]').isDisabled(),false,'stay in drawing mode can be armed before choosing a tool');
  const railSkin=await rail.evaluate(el=>({
    bg:getComputedStyle(el).backgroundColor,font:getComputedStyle(el).fontFamily,
    width:el.getBoundingClientRect().width,
@@ -805,17 +805,16 @@ try{
  ok(sc.scrollHeight>sc.height && sc.scrollTop>0,'Long tool catalog scrolls without moving controls');
  await rail.getByRole('button',{name:'Trend line'}).click();
  await page.waitForFunction(()=>window.v4DrawingQA.selected==='trendline');
- await rail.getByRole('button',{name:'Magnet off — click for weak OHLC snapping'}).click();
- await page.waitForFunction(()=>window.v4DrawingQA.snap==='weak');
- await rail.getByRole('button',{name:'Weak OHLC magnet — click for strong'}).click();
- await page.waitForFunction(()=>window.v4DrawingQA.snap==='strong');
- await rail.getByRole('button',{name:'Strong OHLC magnet — click to turn off'}).click();
- await page.waitForFunction(()=>window.v4DrawingQA.snap==='off');
- await rail.getByRole('button',{name:'Lock all drawing movement'}).click();
+ for (const mode of ['Weak','Strong','Off']) {
+   await rail.getByRole('button',{name:'Magnet mode'}).click();
+   await page.getByRole('dialog',{name:'Magnet mode'}).getByRole('button',{name:new RegExp('^'+mode)}).click();
+   await page.waitForFunction(v=>window.v4DrawingQA.snap===v,mode.toLowerCase());
+ }
+ await rail.getByRole('button',{name:'Lock all drawings'}).click();
  await page.waitForFunction(()=>window.v4DrawingQA.locked);
- await rail.getByRole('button',{name:'Unlock drawing movement'}).click();
+ await rail.getByRole('button',{name:'Unlock all drawings'}).click();
  await page.waitForFunction(()=>!window.v4DrawingQA.locked);
- await rail.getByRole('button',{name:'Keep selected drawing tool active'}).click();
+ await rail.getByRole('button',{name:'Stay in drawing mode'}).click();
  await page.waitForFunction(()=>window.v4DrawingQA.pinned);
  await rail.getByRole('button',{name:'Hide all drawings'}).click();
  await page.waitForFunction(()=>!window.v4DrawingQA.show);

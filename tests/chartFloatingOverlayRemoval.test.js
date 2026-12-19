@@ -10,7 +10,7 @@ test('desktop chart no longer renders the floating spread and utility button str
   assert.doesNotMatch(area,/title="Reset chart view"/);
   assert.doesNotMatch(area,/title="Fit chart"/);
   assert.doesNotMatch(area,/right-\[74px\] top-2 z-30 flex items-center gap-1/);
-  assert.match(area,/onToggleVisibility=\{\(\) => setShowDrawings\(value => !value\)\}/,
+  assert.match(area,/onToggleVisibility: \(\) => setShowDrawings\(value => !value\)/,
     'Drawing visibility remains available in the regular drawing rail');
   assert.match(area,/onClick=\{\(\) => coordinateApi\?\.resetView\?\.\(\)\}/,
     'Existing manual Auto reset control remains available');

@@ -56,11 +56,15 @@ function loadPersistentDrawings(symbol) {
   if (typeof window === 'undefined') return [];
   const currentKey = storageKey(symbol);
   let current = [];
-  let changed = false;
+  const migrationKey = currentKey + ':imported-v2';
 
   try {
-    const parsed = JSON.parse(window.localStorage.getItem(currentKey) || '[]');
-    if (Array.isArray(parsed)) current = parsed.map(normalizeDrawing).filter(Boolean);
+    const parsed = JSON.parse(window.localStorage.getItem(currentKey) || 'null');
+    if (Array.isArray(parsed)) {
+      current = parsed.map(normalizeDrawing).filter(Boolean);
+      // Only a successful import may suppress legacy recovery on reload.
+      if (window.localStorage.getItem(migrationKey) === '1') return dedupeDrawings(current);
+    }
   } catch {
     current = [];
   }
@@ -76,10 +80,11 @@ function loadPersistentDrawings(symbol) {
   }
 
   const merged = dedupeDrawings([...current, ...legacy]);
-  if (merged.length !== current.length) changed = true;
-
-  if (changed || (!current.length && merged.length)) {
-    try { window.localStorage.setItem(currentKey, JSON.stringify(merged)); } catch { /* persistence is best effort */ }
+  if (legacy.length) {
+    try {
+      window.localStorage.setItem(currentKey, JSON.stringify(merged));
+      window.localStorage.setItem(migrationKey, '1');
+    } catch { /* retry the migration next time */ }
   }
 
   return merged;
@@ -221,6 +226,20 @@ export function patchDrawing(symbol, id, patch) {
 
 export function removeDrawing(symbol, id) {
   commitDrawings(symbol, current => current.filter(item => item.id !== id));
+}
+
+// Keep a bulk delete to one history entry. A confirmation never covers edits
+// made in another pane after the user opened it.
+export function deleteChartDrawings(symbol, timeframe, ids, revision) {
+  const before = getDrawingSnapshot(symbol);
+  if (before.revision !== revision || !ids.length) return null;
+  const targets = new Set(ids);
+  const remaining = before.present.filter(item =>
+    !targets.has(item.id) || item.locked || !visibleDrawingOnTimeframe(item, timeframe));
+  const count = before.present.length - remaining.length;
+  if (!count) return null;
+  commitDrawings(symbol, remaining);
+  return { symbol, count, revision: before.revision + 1 };
 }
 
 export function visibleDrawingOnTimeframe(drawing, timeframe) {
