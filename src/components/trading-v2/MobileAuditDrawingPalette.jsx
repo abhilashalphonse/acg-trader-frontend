@@ -1,30 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { Ellipsis, Eye, EyeOff, Lock, Magnet, Pin, Unlock, RotateCcw, Plus, CandlestickChart, ChartNoAxesCombined, ScanLine } from 'lucide-react';
+import { Ellipsis, RotateCcw, Plus, CandlestickChart, ChartNoAxesCombined, ScanLine } from 'lucide-react';
 import { V4_DRAWING_TOOL_SECTIONS, DRAWING_TOOL_LABELS } from '../../utils/drawingTools.js';
+import DrawingControls from './DrawingControls.jsx';
 import { DRAWING_TOOL_ICONS } from './DrawingToolIcons.jsx';
 
-/**
- * Screenshot-matched mobile audit palette. Its three permanent buttons remain
- * inside the same floating panel; expanding reveals the existing V4 catalog
- * underneath, never a detached popover or a layout-consuming chart rail.
- * Tool selection remains controlled by the parent chart and survives collapse.
- */
 export default function MobileAuditDrawingPalette({
   chartMode = 'candles', onChartMode, onFitView, onResetView,
   selectedTool = 'cursor',
   onSelectTool = () => {},
   tradePlanActive = false,
-  drawingCount = 0,
-  hiddenDrawingCount = 0,
-  showDrawings = true,
-  onToggleVisibility = () => {},
-  onRestoreHiddenDrawings = () => {},
-  drawingSnap = 'off',
-  onCycleSnap = () => {},
-  lockAllDrawings = false,
-  onToggleLock = () => {},
-  keepDrawingTool = false,
-  onTogglePin = () => {},
+  ...controls
 }) {
   const [expanded, setExpanded] = useState(false);
   useEffect(()=>{if(tradePlanActive)setExpanded(false);},[tradePlanActive]);
@@ -66,7 +51,7 @@ export default function MobileAuditDrawingPalette({
     <aside
       data-acg-mobile-audit-palette
       aria-label="Chart drawing tools"
-      className="pointer-events-auto absolute left-[12px] top-[12px] z-[48] flex w-[43px] max-h-[min(72dvh,560px)] flex-col items-center gap-[2px] overflow-y-auto overscroll-contain rounded-[6px] border border-white/[0.10] bg-[#15171b] p-[2px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="pointer-events-auto absolute left-[12px] top-[12px] z-[48] flex w-[43px] max-h-[min(72dvh,calc(100%_-_24px),560px)] flex-col items-center gap-[2px] overflow-y-auto overscroll-contain rounded-[6px] border border-white/[0.10] bg-[#15171b] p-[2px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {toolButton('cursor', true)}
       {toolButton('trendline', true)}
@@ -81,7 +66,7 @@ export default function MobileAuditDrawingPalette({
       ><Ellipsis size={22} strokeWidth={2.2}/></button>
 
       {expanded && (
-        <div data-acg-mobile-audit-palette-expanded className="flex w-full shrink-0 flex-col items-center gap-[2px] border-t border-white/[0.10] pt-[4px]">
+        <div data-acg-mobile-audit-palette-expanded className="flex w-full min-h-[44px] flex-col overflow-y-auto overscroll-contain [scrollbar-width:none] items-center gap-[2px] border-t border-white/[0.10] pt-[4px]">
           {V4_DRAWING_TOOL_SECTIONS.map(section => {
             const ids = section.tools.filter(id => id !== 'cursor' && id !== 'trendline');
             if (!ids.length) return null;
@@ -98,14 +83,9 @@ export default function MobileAuditDrawingPalette({
           {onChartMode && controlButton('line','Line chart',ChartNoAxesCombined,()=>onChartMode('line'),chartMode==='line')}
           {onFitView && controlButton('fit','Fit chart',ScanLine,onFitView)}
           {onResetView && controlButton('reset','Return to live chart',RotateCcw,onResetView)}
-          {controlButton('eye', showDrawings ? 'Hide drawings' : 'Show drawings', showDrawings ? Eye : EyeOff, onToggleVisibility, !showDrawings)}
-          {hiddenDrawingCount > 0 && controlButton('restore', 'Restore individually hidden drawings', RotateCcw, onRestoreHiddenDrawings)}
-          {controlButton('magnet', `Drawing magnet: ${drawingSnap}`, Magnet, onCycleSnap, drawingSnap !== 'off', tradePlanActive)}
-          {controlButton('lock', lockAllDrawings ? 'Unlock drawings' : 'Lock drawings', lockAllDrawings ? Lock : Unlock, onToggleLock, lockAllDrawings, tradePlanActive)}
-          {controlButton('pin', 'Keep drawing tool selected', Pin, onTogglePin, keepDrawingTool, tradePlanActive || selectedTool === 'cursor')}
-          {drawingCount > 0 && <span className="pb-1 text-[9px] tabular-nums text-[#a0a9b3]" aria-label={`${drawingCount} drawings`}>{drawingCount}</span>}
         </div>
       )}
+      <DrawingControls {...controls} collapsed={!expanded} tradePlanActive={tradePlanActive}/>
     </aside>
   );
 }

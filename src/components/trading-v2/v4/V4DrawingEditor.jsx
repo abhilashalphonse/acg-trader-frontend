@@ -57,7 +57,7 @@ const V4DrawingEditor = React.forwardRef(function V4DrawingEditor({
       </Action>
       <Action label="Duplicate drawing" onClick={onDuplicate}><Copy size={17}/></Action>
       <Action label="Drawing properties" onClick={onSettings}><Settings2 size={17}/></Action>
-      <Action label="Delete drawing" danger onClick={onDelete}><Trash2 size={17}/></Action>
+      <Action label="Delete drawing" danger disabled={lockAll || drawing.locked} onClick={onDelete}><Trash2 size={17}/></Action>
       <Action label="Deselect" onClick={onClose}><X size={17}/></Action>
     </div>
   );

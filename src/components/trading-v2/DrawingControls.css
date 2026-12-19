@@ -1,0 +1,144 @@
+.acg-draw-controls {
+  display:flex;
+  flex:0 0 auto;
+  flex-direction:column;
+  align-items:center;
+  gap:2px;
+  width:100%;
+  margin-top:auto;
+  padding-top:5px;
+  color:#c6cbd3;
+}
+.acg-draw-controls::before,
+.acg-draw-separator {
+  content:"";
+  display:block;
+  flex:none;
+  width:24px;
+  height:1px;
+  background:#303237;
+  margin:2px 0 4px;
+}
+.acg-draw-separator {margin:4px 0}
+.acg-draw-controls .acg-draw-action {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:min(100%,36px);
+  height:34px;
+  flex:none;
+  padding:0;
+  color:inherit;
+  border:0;
+  border-radius:6px;
+  cursor:pointer;
+  background:transparent;
+}
+.acg-draw-controls .acg-draw-action:hover:not(:disabled),
+.acg-draw-controls .acg-draw-action[aria-expanded=true] {
+  background:#222429;
+  color:#fff;
+}
+.acg-draw-controls .acg-draw-action[aria-pressed=true] {
+  color:#fff;
+  background:#2a2d33;
+  box-shadow:inset 2px 0 #7caaff;
+}
+.acg-draw-controls .acg-draw-action:disabled {color:#68707a;cursor:default}
+.acg-draw-controls [data-v4-drawing-control=delete]:is(:hover,:active,[aria-expanded=true]):not(:disabled) {
+  background:#391d24;
+  color:#ff828c;
+}
+.acg-draw-action .acg-draw-caret {position:absolute;right:0;top:calc(50% - 5px)}
+.acg-draw-action .acg-draw-stay {
+  position:absolute;
+  right:5px;
+  bottom:6px;
+  background:#0b0c0e;
+  border-radius:2px;
+}
+.acg-draw-strength {
+  position:absolute;
+  bottom:2px;
+  right:3px;
+  padding:0 2px;
+  font:700 9px/12px system-ui,sans-serif;
+  color:#adcbff;
+  background:#15191f;
+  border-radius:3px;
+}
+.acg-v4-drawing-rail {container-type:size}
+.acg-v4-drawing-rail .acg-draw-controls {
+  max-height:calc(100% - 39px);
+  overflow:auto;
+  scrollbar-width:none;
+}
+@container (height < 295px) {
+  .acg-v4-drawing-rail .acg-draw-controls {gap:0;padding:0}
+  .acg-v4-drawing-rail .acg-draw-action {height:29px}
+  .acg-v4-drawing-rail .acg-draw-separator {margin:2px 0}
+}
+[data-acg-mobile-audit-palette] .acg-draw-action {height:38px;width:37px}
+[data-acg-mobile-audit-palette] .acg-draw-controls {padding-top:0}
+.acg-draw-flyout,.acg-draw-tip,.acg-draw-undo {
+  border:1px solid #34373d;
+  border-radius:9px;
+  background:#15171b;
+  color:#edf0f4;
+  font:500 13px/1.4 Inter,system-ui,sans-serif;
+  box-shadow:0 10px 32px #0007,0 1px 5px #0004;
+}
+.acg-draw-flyout,.acg-draw-tip {
+  position:fixed;
+  z-index:10000;
+  max-width:calc(100vw - 16px);
+  max-height:calc(100dvh - 16px);
+  overflow:auto;
+}
+.acg-draw-tip {
+  pointer-events:none;
+  padding:6px 10px;
+  font-size:12px;
+  border-radius:5px;
+}
+.acg-draw-flyout {width:254px;padding:5px}
+.acg-draw-flyout strong {display:block;padding:9px 10px 8px;font-size:14px;font-weight:600}
+.acg-draw-flyout p {margin:0;padding:0 10px 12px;color:#b9c0cc;font-size:12px;font-weight:400;line-height:1.55}
+.acg-draw-flyout button,.acg-draw-undo button {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:8px 10px;
+  min-height:36px;
+  border:none;
+  border-radius:5px;
+  background:transparent;
+  font:inherit;
+  color:inherit;
+  cursor:pointer;
+}
+.acg-draw-flyout > button {justify-content:space-between;text-align:left;width:100%}
+.acg-draw-flyout small {display:block;margin-top:1px;color:#a8b1bf;font:400 11px/1.4 Inter,system-ui,sans-serif}
+.acg-draw-flyout button:hover,.acg-draw-undo button:hover {background:#292c32}
+.acg-draw-flyout button[aria-pressed=true] {background:#222831;color:#accaff}
+.acg-draw-actions {display:flex;justify-content:flex-end;gap:6px;padding:3px 6px 6px}
+.acg-draw-actions button:last-child {color:white;background:#bf3449;padding-inline:14px}
+.acg-draw-actions button:last-child:hover {background:#d83d50}
+.acg-draw-undo {
+  position:absolute;
+  bottom:40px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:65;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:3px 4px 3px 12px;
+  width:max-content;
+  max-width:94%;
+}
+.acg-draw-undo button {font-weight:600;color:#a9c7ff}
+.acg-draw-controls button:focus-visible,.acg-draw-flyout button:focus-visible,.acg-draw-undo button:focus-visible {
+  outline:2px solid #89b1ff;
+  outline-offset:-2px;
+}
