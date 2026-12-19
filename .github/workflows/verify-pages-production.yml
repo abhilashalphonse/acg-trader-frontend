@@ -1,0 +1,93 @@
+name: Verify public Cloudflare Pages release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_revision:
+        description: Full source revision from the approved Pages deployment record
+        required: true
+      pages_id:
+        description: Eight-character prefix of the successful production Pages deployment
+        required: true
+      entry_sha256:
+        description: SHA-256 of the HTML-linked JavaScript entry from the approved release
+        required: true
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SOURCE_REVISION: ${{ inputs.source_revision }}
+      PAGES_ID: ${{ inputs.pages_id }}
+      ENTRY_SHA256: ${{ inputs.entry_sha256 }}
+      PAGES_PROJECT: acg-trader-frontend
+      PUBLIC_HOST: https://acgtrader.com
+      PUBLIC_API: https://api.acgtrader.com
+      PUBLIC_WEBSOCKET: wss://api.acgtrader.com/v1/ws
+      SMOKE_ROUTE: /terminal
+    steps:
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Match public entrypoint to approved Pages artifact
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+
+          const env = process.env;
+          assert.match(env.SOURCE_REVISION, /^[a-f0-9]{40}$/i, 'Full source revision required');
+          assert.match(env.PAGES_ID, /^[a-f0-9]{8}$/i, 'Expected a Pages deployment ID prefix');
+          assert.match(env.ENTRY_SHA256, /^[a-f0-9]{64}$/i, 'Expected an approved SHA-256');
+
+          const pagesOrigin = 'https://' + env.PAGES_ID + '.' + env.PAGES_PROJECT + '.pages.dev';
+          async function get(origin, path) {
+            const response = await fetch(origin + path, {
+              headers: { 'cache-control': 'no-cache' },
+              redirect: 'error',
+              signal: AbortSignal.timeout(12000),
+            });
+            assert.equal(response.status, 200, origin + path + ' did not return HTTP 200');
+            return response;
+          }
+
+          function entrypoint(html) {
+            const match = html.match(/<script\b[^>]*\bsrc=["'](\/assets\/[A-Za-z0-9_.-]+\.js)["']/i);
+            assert.ok(match, 'Expected a same-origin JavaScript entrypoint in the HTML');
+            return match[1];
+          }
+
+          const origins = [pagesOrigin, env.PUBLIC_HOST];
+          const entries = await Promise.all(origins.map(async origin =>
+            entrypoint(await (await get(origin, env.SMOKE_ROUTE)).text())
+          ));
+          assert.equal(entries[0], entries[1], 'Public domain serves a different Pages entrypoint');
+
+          const binaries = await Promise.all(origins.map(async origin =>
+            Buffer.from(await (await get(origin, entries[0])).arrayBuffer())
+          ));
+          for (const [index, bytes] of binaries.entries()) {
+            const actual = createHash('sha256').update(bytes).digest('hex');
+            assert.equal(actual, env.ENTRY_SHA256.toLowerCase(), origins[index] + ' serves an unexpected asset hash');
+          }
+
+          const bundle = binaries[1].toString();
+          assert.ok(bundle.includes(env.PUBLIC_API), 'Production API is missing from the public bundle');
+          if (env.PUBLIC_WEBSOCKET) {
+            assert.ok(bundle.includes(env.PUBLIC_WEBSOCKET), 'Production WebSocket is missing from the public bundle');
+          }
+          console.log(JSON.stringify({
+            releaseRecordRevision: env.SOURCE_REVISION,
+            immutablePagesOrigin: pagesOrigin,
+            publicHost: env.PUBLIC_HOST,
+            verifiedEntrypoint: entries[0],
+            entrySha256: env.ENTRY_SHA256.toLowerCase(),
+            api: env.PUBLIC_API,
+            websocket: env.PUBLIC_WEBSOCKET ?? null,
+          }));
+          JS
