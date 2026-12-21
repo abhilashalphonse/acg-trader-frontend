@@ -9,7 +9,11 @@ function isTouchPhone(win) {
       win.matchMedia('(hover: hover)').matches) return false;
   const short = Math.min(screen.width, screen.height);
   const long = Math.max(screen.width, screen.height);
-  return short > 0 && short <= 500 && long >= 540;
+  // Large phones can report more than 500 CSS pixels at smaller display
+  // scales. Require an explicit phone signal before extending that range.
+  const phone = navigator.userAgentData?.mobile === true ||
+    /iPhone|Android.*Mobile/i.test(navigator.userAgent || '');
+  return short > 0 && (short <= 500 || (short < 600 && phone)) && long >= 540;
 }
 
 // A rotation may change screen orientation before updating the layout width.
