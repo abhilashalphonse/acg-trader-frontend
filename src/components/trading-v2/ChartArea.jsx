@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { hasCompactPhoneScreen } from '../../hooks/useMobileLandscape.js';
 import DrawingControls, { DrawingUndo } from './DrawingControls.jsx';
 import { isOverlay } from '../../utils/studyCatalog.js';
 import { indicatorVisibleOnTimeframe } from '../../utils/indicators.js';
@@ -1549,7 +1550,8 @@ export default function ChartArea({
     keepDrawingTool, onTogglePin: () => setKeepDrawingTool(value => !value),
   };
 
-  const mobileReference = drawingToolbarOverlay && narrowMobile;
+  const mobileReference = drawingToolbarOverlay && (narrowMobile ||
+    (auditMobile && typeof window !== 'undefined' && hasCompactPhoneScreen(window)));
   const auditMobilePalette = auditMobile && drawingToolbarOverlay;
   const chartCanvasTheme = desktopEnhanced && !mobileReference && !auditMobile && chartSettings?.theme === 'light'
     ? 'light' : 'dark';
