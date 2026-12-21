@@ -45,7 +45,10 @@ test('Mobile audit routes through existing authoritative trading and FX contract
   assert.match(shell, /auditSubmissionRef\.current/);
   assert.match(shell, /auditUnknownSubmission/);
   assert.match(shell, /if \(mobileAudit && !result\?\.order\?\.id\)/);
-  assert.match(shell, /if \(mobileAudit && !\(result\?\.position \|\| result\?\.reconciled/);
+  const reconciliation = source('src/utils/executionReconciliation.js');
+  assert.match(reconciliation, /order\.clientOrderId !== ref\.clientOrderId/);
+  assert.match(reconciliation, /order\.type === 'MARKET' && order\.status === 'FILLED'/);
+  assert.match(reconciliation, /if \(!accepted\(result, ref\) \|\| !own\(raw\)\)/);
   assert.doesNotMatch(dock, /onManualOrder|tradingApi|openMarketOrder\(|placePendingOrder\(/);
   assert.match(shell, /mobileAudit \? \{ auditMode: 'riskPercent', auditValue: String\(numericRisk\)/);
 });

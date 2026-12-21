@@ -38,7 +38,7 @@ export default function MobileAuditExecutionDock({
   landscape = false,
   market, account, tradePlan, onStartPlan, onCancelPlan, onExecutePlan,
   onTradePlanChange, exposureAllowed, exposureBlockReason,
-  commandPending = false, recoveryRequired = false, onCheckStatus, recoveryMessage, onPreferenceChange, onOpenTrades,
+  commandPending = false, recoveryRequired = false, onCheckStatus, recovery, onPreferenceChange, onOpenTrades,
 }) {
   const preferenceKey = mobileSizingPreferenceKey(account?.id, market?.symbol);
   const [initial] = useState(() => readMobileSizingPreference(globalThis.localStorage, preferenceKey, market?.minVolume || market?.volumeStep || 0.01));
@@ -208,8 +208,14 @@ export default function MobileAuditExecutionDock({
     </div>
   );
   if (recoveryRequired) return <section data-acg-mobile-audit-dock data-mobile-recovery className="mx-[6px] shrink-0 rounded-[8px] border border-white/10 bg-[#101114] p-2 text-[#eeeef0]">
-    <div className="flex h-8 items-center text-[12px] font-semibold">Check previous trade</div>
-    <div className="flex h-5 items-center truncate text-[11px] text-[#b7bec6]" role="status">{recoveryMessage || 'Outcome unconfirmed. New orders are paused.'}</div>
+    <div className="flex h-8 items-center text-[12px] font-semibold">
+      {recovery?.checking ? 'Checking previous trade' : 'Still confirming your previous trade'}
+      {recovery?.support && <span className="ml-auto text-[10px]">Support ref {recovery.reference}</span>}
+    </div>
+    <div className="flex h-5 items-center text-[11px] leading-[10px] text-[#b7bec6]" role="status">
+      {recovery?.checking ? 'Confirming your previous order. New orders are temporarily paused.'
+        : 'New orders remain paused to prevent duplicate execution.'}
+    </div>
     <div className="flex h-12 gap-[6px]"><button type="button" disabled={commandPending} onClick={onCheckStatus} className="h-12 flex-1 rounded-[6px] bg-[#e8eaeb] text-[12px] font-semibold text-black disabled:opacity-40">{commandPending ? 'Checking…' : 'Check status'}</button><button type="button" onClick={onOpenTrades} className="h-12 w-20 rounded-[6px] border border-white/10 text-[12px]">Trades</button></div>
   </section>;
   if (reviewing) return <section ref={dockRef} data-acg-mobile-audit-dock data-mobile-order-review className="relative mx-[6px] shrink-0 rounded-[8px] border border-white/10 bg-[#101114] p-2 text-[#eeeef0]">

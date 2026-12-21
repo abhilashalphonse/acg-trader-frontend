@@ -157,6 +157,7 @@ async function run(browser, engine) {
     assert.deepEqual((await state()).commands,[]);
     await tap('Confirm buy order');
     await page.getByText('Rejected',{exact:true}).waitFor();
+    await page.getByText('Previous order was not executed',{exact:true}).first().waitFor();
     assert.deepEqual((await state()).commands,[command]);
   }
   assert.deepEqual(errors,[]);
