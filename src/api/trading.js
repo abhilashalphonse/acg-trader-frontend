@@ -10,6 +10,10 @@ function queryString(query = {}) {
 
 export const tradingApi = Object.freeze({
   status(signal) { return apiRequest('/v1/trading/status', { signal }); },
+  executionStatus(token, { accountId, clientOrderId, scope }, finalize = false) {
+    const path = '/v1/trading/accounts/' + encodeURIComponent(accountId) + '/execution-status/' + encodeURIComponent(clientOrderId);
+    return apiRequest(path + (finalize ? '/finalize' : '') + queryString({ scope }), auth(token, { method: finalize ? 'POST' : 'GET' }));
+  },
   accountValuation(token, accountId, signal) { return apiRequest(`/v1/trading/accounts/${encodeURIComponent(accountId)}/valuation`, auth(token, { signal })); },
   policyStatus(token, accountId, symbol, signal) { return apiRequest(`/v1/trading/accounts/${encodeURIComponent(accountId)}/policy-status${queryString({ symbol })}`, auth(token, { signal })); },
   positionValuation(token, positionId, signal) { return apiRequest(`/v1/trading/positions/${encodeURIComponent(positionId)}/valuation`, auth(token, { signal })); },

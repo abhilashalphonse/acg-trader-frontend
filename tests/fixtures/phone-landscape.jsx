@@ -26,11 +26,24 @@ const history = async () => ({items:[]});
 const store = {
   ...initialTradingState,
   connection:{status:'ready'},
-  commands:new Proxy({historyOrders:history, historyDeals:history, historyPositions:history}, {
+  commands:new Proxy({
+    executionStatus: async ref => {
+      log.checks = (log.checks || 0) + 1;
+      return {...ref, state:window.recoveryState || 'REJECTED', canFinalize:window.missing === true};
+    },
+    finalizeExecution: async ref => {
+      log.finalized = (log.finalized || 0) + 1;
+      return {...ref, state:'CONFIRMED_NOT_EXECUTED'};
+    },
+    historyOrders:history, historyDeals:history, historyPositions:history}, {
     get(obj,key) {
-      return obj[key] || (async () => {
+      return obj[key] || (async command => {
         log.commands.push(key);
-        throw new Error('Isolated test rejected the command');
+        if (params.has('interrupt')) {
+          log.persisted = JSON.parse(localStorage.getItem('acg-mobile-v4-recovery:' + command.accountId) || 'null')?.clientOrderId === command.clientOrderId;
+          return new Promise(() => {});
+        }
+        throw Object.assign(new Error('Isolated test rejected the command'), { status: 422 });
       });
     },
   }),

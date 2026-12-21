@@ -9,9 +9,8 @@ import {
   normalizeVolumeToStep,
   pendingPriceDirection,
 } from '../utils/tradingCommandNormalization.js';
-import { findMobileExecutionOutcome } from '../utils/mobileExecutionRecovery.js';
 import { executePositionClose } from '../utils/positionCloseRecovery.js';
-import { executeWithOrderReconciliation } from '../utils/executionReconciliation.js';
+import { useOrderRecovery } from './useOrderRecovery.js';
 import { accountValuationPresentation } from '../utils/accountValuationPresentation.js';
 import { pendingProtectionPatchValue } from '../utils/pendingOrderChartMove.js';
 import { resolveActiveAccountId, resolveCommandAccountId, resolveLifecycleReplacement } from '../utils/accountLifecycleRouting.js';
@@ -200,15 +199,14 @@ function errorMessage(error) {
   return error.message || 'Trading command failed';
 }
 
-export function useTradingTerminal(markets = []) {
+export function useTradingTerminal(markets = [], onRecovered) {
   const auth = useTraderAuth();
   const { trading, connection, commands, requestSnapshot } = useTradingStore();
   const positionValuations = trading.positionValuationsById;
   const [history, setHistory] = useState({ accountId: null, orders: [], deals: [], positions: [], loaded: false, error: null });
   const [historyRefreshVersion, setHistoryRefreshVersion] = useState(0);
   const refreshHistory = useCallback(() => setHistoryRefreshVersion(v => v+1), []);
-  const unknownExecution = useRef(null);
-  const [commandState, setCommandState] = useState({ pending: false, uncertain: false, error: null, lastResult: null });
+  const [command, setCommandState] = useState({ pending: false, error: null, lastResult: null });
   const [switchContext, setSwitchContext] = useState(null);
   const [switchRequestVersion, setSwitchRequestVersion] = useState(0);
   const lifecycleRefreshRef = useRef({ accountId: null, attempts: 0 });
@@ -236,6 +234,15 @@ export function useTradingTerminal(markets = []) {
 
   const preferredAccountId = auth.principal?.selectedAccountId ? String(auth.principal.selectedAccountId) : null;
   const [activeAccountId, setActiveAccountId] = useState(null);
+  const recovery = useOrderRecovery({
+    accountId: activeAccountId, commands, connection, trading, requestSnapshot, refreshHistory,
+    onResolved: result => {
+      setCommandState(state => state.error?.clientOrderId === result.clientOrderId
+        ? { ...state, error: null } : state);
+      onRecovered?.(result.outcome);
+    },
+  });
+  const commandState = { ...command, uncertain: Boolean(recovery.view.blocked), recovery: recovery.view };
   const [lifecycleEvent, setLifecycleEvent] = useState(null);
   const clearLifecycleEvent = useCallback(() => setLifecycleEvent(null), []);
 
@@ -415,9 +422,7 @@ export function useTradingTerminal(markets = []) {
       setCommandState(current => ({ ...current, pending: busyRef.current > 1, error: null, lastResult: result }));
       return result;
     } catch (error) {
-      const uncertain = error?.code === 'EXECUTION_STATUS_UNKNOWN';
-      if (uncertain) unknownExecution.current=error;
-      setCommandState(current => ({ ...current, pending: busyRef.current > 1, uncertain: current.uncertain || uncertain, error, lastResult: null }));
+      setCommandState(current => ({ ...current, pending: busyRef.current > 1, error, lastResult: null }));
       throw error;
     } finally {
       busyRef.current = Math.max(0, busyRef.current - 1);
@@ -431,18 +436,7 @@ export function useTradingTerminal(markets = []) {
     accountSwitchError,
   }), [accountId, accountSwitchError, accountSwitching, grantedAccountIds]);
 
-  const executeExposureCommand = useCallback(({ accountId: targetAccountId, clientOrderId, submit }) => executeWithOrderReconciliation({
-    submit,
-    clientOrderId,
-    findOrder: async id => {
-      const response = await commands.historyOrders(targetAccountId, { limit: 100 });
-      return (response?.items || []).find(item => String(item?.clientOrderId || '') === String(id)) || null;
-    },
-    onReconciled: () => requestSnapshot([targetAccountId]),
-  }).catch(error => {
-    if (error?.code === 'EXECUTION_STATUS_UNKNOWN') {error.accountId=targetAccountId;requestSnapshot([targetAccountId]);}
-    throw error;
-  }), [commands, requestSnapshot]);
+  const executeExposureCommand = recovery.submit;
 
   const instrumentForSymbol = useCallback(symbol => markets.find(item => item.symbol === String(symbol || '').toUpperCase()) || null, [markets]);
 
@@ -632,26 +626,11 @@ export function useTradingTerminal(markets = []) {
     }));
   }, [commands, instrumentForSymbol, pendingOrders, requireAccount, run]);
 
-  // Explicit mobile recovery only: refresh never implies a failed submission.
-  // Release the unknown-exposure lock only after locating the exact client ID.
-  const checkExecutionStatus = useCallback(async restoredRecovery => {
-    const target=accountId;
-    if (!target) return {confirmed:false,message:'Select a trading account.'};
-    requestSnapshot([target]);
-    const unknown=unknownExecution.current || (commandState.error?.clientOrderId ? commandState.error : restoredRecovery);
-    const result=await findMobileExecutionOutcome({accountId:target,recovery:unknown,
-      findOrders:id=>commands.historyOrders(id,{limit:100})});
-    if (result.confirmed) {
-      setCommandState(current=>{
-        if (unknownExecution.current?.clientOrderId && unknownExecution.current.clientOrderId!==unknown.clientOrderId) return current;
-        if (current.error?.clientOrderId && current.error.clientOrderId!==unknown.clientOrderId) return current;
-        unknownExecution.current=null;
-        return {...current,uncertain:false,error:null,lastResult:{order:result.order,reconciled:true}};
-      });
-      requestSnapshot([target]);
-    }
-    return result;
-  },[accountId,commandState.error,commandState.uncertain,commands,requestSnapshot]);
+  const checkRecovery = recovery.check;
+  const checkExecutionStatus = useCallback(() => {
+    if (!commandState.uncertain) refreshState();
+    return checkRecovery();
+  }, [commandState.uncertain, checkRecovery, refreshState]);
 
-  return { accountId, activeAccountId, grantedAccountIds, accountGrants, accounts, selectAccount, accountSwitching, accountGrantMissing, accountSwitchError, lifecycleEvent, clearLifecycleEvent, account, rawAccount, valuation, positions, pendingOrders, positionHistory, historyOrders: history.accountId === accountId ? history.orders : [], historyDeals: history.accountId === accountId ? history.deals : [], historyPositions: history.accountId === accountId ? history.positions : [], historyLoaded: history.accountId === accountId && history.loaded, historyError: history.accountId === accountId ? history.error : null, refreshHistory, fills: trading.fills.filter(fill => String(fill?.accountId || '') === String(accountId || '')), orders: Object.values(trading.ordersById).filter(order => String(order?.accountId || '') === String(accountId || '')), connection, commandState, tradingReady: Boolean(accountId && !accountGrantMissing && rawAccount && account.tradingEnabled && connection.status === 'ready' && !commandState.uncertain && !accountSwitching), refreshState, checkExecutionStatus, getPolicyStatus, openMarketOrder, placePendingOrder, replacePendingOrder, cancelPendingOrder, closePosition, closeAllPositions, updatePosition, movePositionToBreakEven, setPositionTrailing, duplicatePosition, reversePosition, errorMessage };
+  return { accountId, activeAccountId, grantedAccountIds, accountGrants, accounts, selectAccount, accountSwitching, accountGrantMissing, accountSwitchError, lifecycleEvent, clearLifecycleEvent, account, rawAccount, valuation, positions, pendingOrders, positionHistory, historyOrders: history.accountId === accountId ? history.orders : [], historyDeals: history.accountId === accountId ? history.deals : [], historyPositions: history.accountId === accountId ? history.positions : [], historyLoaded: history.accountId === accountId && history.loaded, historyError: history.accountId === accountId ? history.error : null, refreshHistory, fills: trading.fills.filter(fill => String(fill?.accountId || '') === String(accountId || '')), orders: Object.values(trading.ordersById).filter(order => String(order?.accountId || '') === String(accountId || '')), connection, commandState, tradingReady: Boolean(accountId && !accountGrantMissing && rawAccount && account.tradingEnabled && connection.status === 'ready' && !commandState.uncertain && !accountSwitching), refreshState, checkExecutionStatus, unverifiable: recovery.unverifiable, getPolicyStatus, openMarketOrder, placePendingOrder, replacePendingOrder, cancelPendingOrder, closePosition, closeAllPositions, updatePosition, movePositionToBreakEven, setPositionTrailing, duplicatePosition, reversePosition, errorMessage };
 }

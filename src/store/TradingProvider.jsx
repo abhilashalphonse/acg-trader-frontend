@@ -91,7 +91,7 @@ export function TradingProvider({ children }) {
   const requestConnectionStatus = useCallback(() => socketRef.current?.requestStatus() || false, []);
   const ingestQuotes = useCallback(quotes => dispatch({ type: 'market/quotes', payload: quotes }), []);
 
-  const withTraderToken = useCallback(async executor => {
+  const withTraderToken = useCallback(async (executor, retryAuth = true) => {
     let token = await ensureFreshAccessToken({ minValidityMs: COMMAND_TOKEN_MIN_VALIDITY_MS });
     if (!token) {
       throw new ApiError('Trading authentication is required', { status: 401, code: 'TRADER_AUTH_REQUIRED' });
@@ -100,7 +100,7 @@ export function TradingProvider({ children }) {
     try {
       return await executor(token);
     } catch (error) {
-      if (!isAuthExpiry(error)) throw error;
+      if (!retryAuth || !isAuthExpiry(error)) throw error;
       const renewed = await refreshSession();
       const retryToken = renewed?.accessToken || null;
       if (!retryToken) throw error;
@@ -108,8 +108,8 @@ export function TradingProvider({ children }) {
     }
   }, [ensureFreshAccessToken, refreshSession]);
 
-  const executeCommand = useCallback(async (executor, { applyReplay = true } = {}) => {
-    const result = await withTraderToken(executor);
+  const executeCommand = useCallback(async (executor, { applyReplay = true, retryAuth = true } = {}) => {
+    const result = await withTraderToken(executor, retryAuth);
     if (result && typeof result === 'object' && (applyReplay || !result.idempotentReplay)) {
       dispatch({ type: 'trading/command-result', payload: result });
     }
@@ -117,6 +117,8 @@ export function TradingProvider({ children }) {
   }, [withTraderToken]);
 
   const commands = useMemo(() => ({
+    executionStatus: ref => withTraderToken(token => tradingApi.executionStatus(token, ref)),
+    finalizeExecution: ref => withTraderToken(token => tradingApi.executionStatus(token, ref, true)),
     accountValuation: (accountId, signal) => withTraderToken(token => tradingApi.accountValuation(token, accountId, signal)),
     policyStatus: (accountId, symbol, signal) => withTraderToken(token => tradingApi.policyStatus(token, accountId, symbol, signal)),
     positionValuation: (positionId, signal) => withTraderToken(token => tradingApi.positionValuation(token, positionId, signal)),
@@ -124,8 +126,8 @@ export function TradingProvider({ children }) {
     historyOrders: (accountId, query, signal) => withTraderToken(token => tradingApi.historyOrders(token, accountId, query, signal)),
     historyDeals: (accountId, query, signal) => withTraderToken(token => tradingApi.historyDeals(token, accountId, query, signal)),
     historyPositions: (accountId, query, signal) => withTraderToken(token => tradingApi.historyPositions(token, accountId, query, signal)),
-    openMarketOrder: (command, signal) => executeCommand(token => tradingApi.openMarketOrder(token, command, signal)),
-    placePendingOrder: (command, signal) => executeCommand(token => tradingApi.placePendingOrder(token, command, signal)),
+    openMarketOrder: (command, signal) => executeCommand(token => tradingApi.openMarketOrder(token, command, signal), { retryAuth: false }),
+    placePendingOrder: (command, signal) => executeCommand(token => tradingApi.placePendingOrder(token, command, signal), { retryAuth: false }),
     amendPendingOrder: (orderId, command, signal) => executeCommand(token => tradingApi.amendPendingOrder(token, orderId, command, signal)),
     cancelPendingOrder: (orderId, command, signal) => executeCommand(token => tradingApi.cancelPendingOrder(token, orderId, command, signal)),
     updatePositionProtection: (positionId, command, signal) => executeCommand(token => tradingApi.updatePositionProtection(token, positionId, command, signal)),

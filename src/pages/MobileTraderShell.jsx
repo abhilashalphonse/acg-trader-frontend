@@ -4,7 +4,6 @@ import {resetVerifiedDrawingOwnership} from '../components/ai/chartDrawingInvent
 import { isAiChatPreviewEnabled } from '../components/ai/aiPreview.js';
 import '../styles/mobileAuditSurfaces.css';
 import { mobileSizingPreferenceKey } from '../utils/mobileV4Preferences.js';
-import { mobileRecoveryKey } from '../utils/mobileExecutionRecovery.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import MobileTradingHeader from '../components/trading-v2/MobileTradingHeader.jsx';
 import useMobileLandscape from '../hooks/useMobileLandscape.js';
@@ -128,14 +127,13 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
   const nativeFullscreenRef = useRef(false);
   const auditIdentityRef = useRef(null);
   const auditSubmissionRef = useRef(false);
-  const restoredAuditRecovery = useRef(null);
   const [auditSubmitting, setAuditSubmitting] = useState(false);
-  const [auditUnknownSubmission, setAuditUnknownSubmission] = useState(false);
   const prefsRef = useRef(loadTerminalPrefs());
-  const trading = useTradingTerminal(markets);
+  const trading = useTradingTerminal(markets, onRecovered);
   const { account, positions, pendingOrders, positionHistory, historyOrders, historyLoaded } = trading;
-  const activeAuditAccount = useRef(trading.accountId);
-  activeAuditAccount.current=trading.accountId;
+  const recovery = trading.commandState.recovery;
+  const auditUnknownSubmission = trading.commandState.uncertain;
+  const auditCheckingStatus = Boolean(recovery.checking);
   // Reuse the same fresh FX conversion quotes as the V4 desktop ticket.
   const auditAccount = useMemo(() => mobileAudit ? { ...account, conversionMarkets: markets } : account, [account, markets, mobileAudit]);
   const readOnly = String(account?.status || '').toUpperCase() === 'BREACHED';
@@ -156,8 +154,6 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
   const [selectedOpenPositionId, setSelectedOpenPositionId] = useState(null);
   const [auditPreferenceRevision,setAuditPreferenceRevision]=useState(0);
   const [auditSizingPreference, setAuditSizingPreference] = useState(null);
-  const [auditRecoveryMessage, setAuditRecoveryMessage] = useState('');
-  const [auditCheckingStatus, setAuditCheckingStatus] = useState(false);
   const [auditChartSelection, setAuditChartSelection] = useState(null);
   const [auditManagement, setAuditManagement] = useState(null);
   const [positionProtectionDraft, setPositionProtectionDraft] = useState(null);
@@ -195,23 +191,6 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
     auditIdentityRef.current = identity;
   }, [mobileAudit, trading.accountId, activeSymbol]);
 
-  useEffect(() => {
-    if (!mobileAudit || !trading.accountId) return;
-    restoredAuditRecovery.current=null;
-    setAuditUnknownSubmission(false);
-    try {
-      const saved=JSON.parse(localStorage.getItem(mobileRecoveryKey(trading.accountId)) || 'null');
-      if (String(saved?.accountId)===String(trading.accountId)) {restoredAuditRecovery.current=saved;setAuditUnknownSubmission(true);}
-    } catch { /* no persisted recovery */ }
-  },[mobileAudit,trading.accountId]);
-  useEffect(() => {
-    if (!mobileAudit || !trading.accountId || (!auditUnknownSubmission && !trading.commandState.uncertain)) return;
-    if (trading.commandState.uncertain && String(trading.commandState.error?.accountId)!==String(trading.accountId)) return;
-    if (!trading.commandState.uncertain && String(restoredAuditRecovery.current?.accountId)!==String(trading.accountId)) return;
-    const record={accountId:trading.accountId,clientOrderId:trading.commandState.error?.clientOrderId || restoredAuditRecovery.current?.clientOrderId || null};
-    restoredAuditRecovery.current=record;
-    try {localStorage.setItem(mobileRecoveryKey(trading.accountId),JSON.stringify(record));} catch { /* storage may be unavailable */ }
-  },[mobileAudit,trading.accountId,auditUnknownSubmission,trading.commandState.uncertain,trading.commandState.error]);
 
   useEffect(() => {
     if (chartFocus || typeof window === 'undefined') return;
@@ -337,11 +316,17 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
     executionDismissRef.current = window.setTimeout(() => setExecutionEvent(null), 2200);
   };
 
+  function onRecovered(outcome) {
+    setTradePlan(null);
+    setExecutionEvent(null);
+    showNotice(['EXECUTED', 'PENDING_ACCEPTED'].includes(outcome)
+      ? 'Trade confirmed' : 'Previous order was not executed');
+  }
+
   const handleTradingError = (error, context = 'Trading command') => {
     const message = trading.errorMessage(error);
     const unknownExposure = error?.code === 'EXECUTION_STATUS_UNKNOWN';
     const unknown = unknownExposure || (mobileAudit && isAmbiguousExecutionError(error));
-    if (mobileAudit && unknownExposure) setAuditUnknownSubmission(true);
     setExecutionEvent(current => current ? { ...current, status: unknown ? 'unknown' : 'rejected', message } : { status: unknown ? 'unknown' : 'rejected', message });
     logEvent(unknown ? 'warning' : 'error', `${context}: ${message}`);
     showNotice(message);
@@ -364,13 +349,6 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
         riskBudget,
         requestedPrice: Number.isFinite(base.requestedPrice) ? base.requestedPrice : null,
       });
-      if (mobileAudit && !(result?.position || result?.reconciled || String(result?.order?.status || '').toUpperCase() === 'FILLED')) {
-        restoredAuditRecovery.current={accountId:trading.accountId,clientOrderId:result?.order?.clientOrderId || null};
-        setAuditUnknownSubmission(true);
-        setExecutionEvent({ ...base, status: 'unknown', message: 'Execution not yet confirmed. Check order history before trying again.' });
-        showNotice('Execution unconfirmed. Check your trades; do not submit again.');
-        return null;
-      }
       const filled = fillEvent(result, base);
       setExecutionEvent(filled);
       const instrument = markets.find(item => item.symbol === symbol) || market;
@@ -991,8 +969,7 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
           ? await trading.replacePendingOrder(executionPlan.editingOrderId, request)
           : await trading.placePendingOrder(request);
         if (mobileAudit && !result?.order?.id) {
-          restoredAuditRecovery.current={accountId:trading.accountId,clientOrderId:null};
-          setAuditUnknownSubmission(true);
+          await trading.unverifiable();
           setExecutionEvent({ side: executionPlan.side, lots: volume, symbol: planSymbol, status: 'unknown', message: 'Order not yet confirmed. Check Orders before retrying.' });
           showNotice('Pending-order outcome unconfirmed. Check Orders before retrying.');
           return;
@@ -1027,24 +1004,7 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
     finally { auditSubmissionRef.current = false; setAuditSubmitting(false); }
   };
 
-  const checkAuditStatus = async () => {
-    if (auditCheckingStatus) return;
-    const checkingAccount=trading.accountId;
-    setAuditCheckingStatus(true);
-    try {
-      const result=await trading.checkExecutionStatus(restoredAuditRecovery.current);
-      if (activeAuditAccount.current!==checkingAccount) return null;
-      if (result?.confirmed) {
-        setAuditUnknownSubmission(false);setTradePlan(null);
-        setAuditRecoveryMessage(`Previous order status: ${String(result.order?.status || 'confirmed').toUpperCase()}.`);
-        restoredAuditRecovery.current=null;
-        try {localStorage.removeItem(mobileRecoveryKey(trading.accountId));} catch { /* storage unavailable */ }
-        trading.refreshHistory();
-      } else setAuditRecoveryMessage(result?.message || 'Account refresh requested.');
-      return result;
-    } catch {setAuditRecoveryMessage('Unable to check status. Check your connection and try again.');return null;}
-    finally {setAuditCheckingStatus(false);}
-  };
+  const checkAuditStatus = trading.checkExecutionStatus;
 
   const manualOrder = order => {
     if (trading.commandState.pending || !exposure.allowed) { if (!exposure.allowed) showNotice(exposure.reason); return; }
@@ -1301,8 +1261,8 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
             key={`${account?.id}:${market?.symbol}:${auditPreferenceRevision}`}
             landscape={landscape}
             onPreferenceChange={setAuditSizingPreference}
-            recoveryRequired={auditUnknownSubmission || trading.commandState.uncertain}
-            recoveryMessage={auditRecoveryMessage}
+            recoveryRequired={auditUnknownSubmission}
+            recovery={recovery}
             onCheckStatus={checkAuditStatus}
             onOpenTrades={() => setOverlay('trades')}
             market={market}
