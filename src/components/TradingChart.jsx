@@ -520,6 +520,8 @@ export default function TradingChart({
       );
     };
 
+    const mobileFrame = auditMobile ? host.parentElement : null;
+    let scaleInset = 0;
     const resizeChart = () => {
       resizeFrame = null;
       if (!host.isConnected || chartRef.current !== chart) return;
@@ -531,6 +533,17 @@ export default function TradingChart({
       // Fullscreen transitions on mobile browsers can report the old viewport
       // for one or more frames. Always remeasure the live host and force a
       // repaint so the chart canvas cannot retain fullscreen dimensions.
+      // The right axis paints text from its inner edge. Extend the axis
+      // background under a cutout without moving the plot's pointer origin.
+      if (mobileFrame) {
+        const inset = Math.ceil(parseFloat(getComputedStyle(mobileFrame).paddingRight) || 0);
+        if (inset !== scaleInset) {
+          const scale = chart.priceScale('right');
+          const labelWidth = Math.max(54, scale.width() - scaleInset);
+          scale.applyOptions({ minimumWidth: inset ? labelWidth + inset : 0 });
+          scaleInset = inset;
+        }
+      }
       chart.resize(width, height, true);
       if (mobileReference && initialLoadCompleteRef.current && autoFollowRef.current) {
         settleMobileRealtimeViewport();
@@ -549,6 +562,7 @@ export default function TradingChart({
       ? new ResizeObserver(settleResize)
       : null;
     resizeObserver?.observe(host);
+    if (mobileFrame) resizeObserver?.observe(mobileFrame);
     window.addEventListener('resize', settleResize);
     window.addEventListener('orientationchange', settleResize);
     document.addEventListener('fullscreenchange', settleResize);
@@ -969,7 +983,7 @@ export default function TradingChart({
       marksRef.current = null;
       chart.remove();
     };
-  }, [symbol, timeframe, chartMode, chartRequestKey, refreshDisplayBar, renderIndicators, decimals, minMove, historyLimit, historyProfile.max, historyProfile.page, setRealtimeTracking, chartRightBars, mobileReference, desktopEnhanced, visibleBars, showAttributionLogo, compactContext, guestCandles, publicAccess]);
+  }, [symbol, timeframe, chartMode, chartRequestKey, refreshDisplayBar, renderIndicators, decimals, minMove, historyLimit, historyProfile.max, historyProfile.page, setRealtimeTracking, chartRightBars, mobileReference, auditMobile, desktopEnhanced, visibleBars, showAttributionLogo, compactContext, guestCandles, publicAccess]);
 
   // Repaint in place: do not recreate the chart, reset zoom, or reload candles.
   useEffect(() => {
@@ -1507,7 +1521,7 @@ export default function TradingChart({
     )}
     {readyKey !== chartRequestKey && !error && <ACGStartupLoader canvas />}
     {(!auditMobile || (inspectingCandle && ohlc) || overlayIndicators.length > 0) && <div data-chart-instrument-info={auditMobile ? undefined : 'true'} className={auditMobile
-      ? 'pointer-events-none absolute left-[64px] right-[56px] top-2 z-20 text-[11px] text-[#a1a1aa]'
+      ? 'acg-mobile-study-label pointer-events-none absolute left-[64px] right-[56px] top-2 z-20 text-[11px] text-[#a1a1aa]'
       : mobileReference
       ? "acg-mobile-chart-info pointer-events-none absolute left-3 top-3 z-20 max-w-[78%] text-[#9ba8b6] [text-shadow:0_1px_2px_#000,0_0_8px_#000]"
        : `pointer-events-none absolute left-2.5 top-2.5 z-[70] max-w-[calc(100%-70px)] px-1 text-[11px] leading-[1.45] ${lightCanvas ? "text-black" : "text-[#8E99A5] [text-shadow:0_1px_2px_#000,0_0_6px_#000]"}`

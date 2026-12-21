@@ -96,6 +96,9 @@ export default function MobileLandscapeExecutionPanel({ hasTradeBadges }) {
     const observer = new ResizeObserver(layout);
     observer.observe(chart);
     observer.observe(panel);
+    // A left-to-right flip can shift the safe rectangle without resizing it.
+    const frame = chart.querySelector('[data-acg-chart-series]');
+    if (frame) observer.observe(frame);
     viewport?.addEventListener('resize', layout);
     viewport?.addEventListener('scroll', layout);
     window.addEventListener('resize', layout);

@@ -27,6 +27,19 @@ test('landscape requires a touch phone, physical screen and a wide layout', () =
   }
 });
 
+test('only identified phones get landscape on larger compact screens', () => {
+  const large = device(960,520);
+  assert.equal(isLandscapePhone(large),false);
+  large.navigator.userAgent = 'Android 15; Mobile';
+  assert.equal(isLandscapePhone(large),true);
+  large.navigator.userAgent = 'Android 15; Tablet';
+  assert.equal(isLandscapePhone(large),false);
+  large.navigator.userAgentData = {mobile:true};
+  assert.equal(isLandscapePhone(large),true);
+  large.screen.height = 600;
+  assert.equal(isLandscapePhone(large),false);
+});
+
 test('keyboard, browser chrome and iOS portrait screen dimensions', () => {
   assert.equal(isLandscapePhone(device(390,844,{viewport:[390,250]})),false);
   assert.equal(isLandscapePhone(device(844,390,{viewport:[844,180]})),true);

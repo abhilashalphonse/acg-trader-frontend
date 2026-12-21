@@ -1,10 +1,29 @@
-/* V4 phone landscape only. Keep the existing safe-area padding on the shell. */
+/* Keep the shell, header and floating dock in the safe rectangle. Only
+   the chart expands past it, so pointer coordinates stay in chart space. */
 [data-acg-mobile-landscape="true"] {
+  --ls-left:env(safe-area-inset-left,0px);
+  --ls-right:env(safe-area-inset-right,0px);
   max-width:none;
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
-[data-acg-mobile-landscape="true"] .acg-mobile-chart-shell {height:100%}
-[data-acg-mobile-landscape="true"] .acg-mobile-reference-content {position:relative}
+[data-acg-mobile-landscape="true"] .acg-mobile-chart-shell {height:100%;overflow:visible}
+[data-acg-mobile-landscape="true"] .acg-mobile-reference-content {
+  position:relative;
+  overflow:visible!important;
+}
+[data-acg-mobile-landscape="true"] .acg-mobile-reference-chart-wrap {
+  margin-left:calc(-1 * var(--ls-left));
+  margin-right:calc(-1 * var(--ls-right));
+
+  /* The absolute chart host fills the padding box. Its parent's content
+     width also changes when only the side of the notch changes. */
+  & [data-acg-chart-series] {padding-right:var(--ls-right)}
+  & [data-acg-mobile-audit-palette] {left:calc(12px + var(--ls-left))}
+  & [data-mobile-v4-orders] {left:var(--ls-left);right:var(--ls-right)}
+  & [data-mobile-draft-level] > button {left:calc(56px + var(--ls-left));right:var(--ls-right)}
+  & [data-mobile-chart-clock] {right:var(--ls-right)}
+  & :is(.acg-mobile-study-label,[data-study-pane]) {margin-left:var(--ls-left);margin-right:var(--ls-right)}
+}
 [data-acg-mobile-landscape="true"] [data-landscape-secondary-notice] {
   top:auto;
   bottom:calc(30px + env(safe-area-inset-bottom,0px));

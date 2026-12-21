@@ -84,6 +84,43 @@ async function run(browser, engine) {
   assert.deepEqual(await state(),{subscriptions:1,releases:0,commands:[]});
 
   await open('?manage');
+  // Change the cutout side without changing the viewport. The chart should
+  // still fill the phone and keep its existing canvas and accepted levels.
+  await page.evaluate(() => { window.managedCanvas = document.querySelector('canvas'); });
+  const cdp = engine === 'chromium' ? await page.context().newCDPSession(page) : null;
+  for (const [left, right] of [[47,47], [32,0], [0,32], [0,0]]) {
+    if (cdp) {
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets:{left, right, top:0, bottom:0}});
+    } else {
+      // Playwright WebKit has no hardware inset override.
+      await page.evaluate(([l,r]) => {
+        const style = document.querySelector('.acg-mobile-safe-shell').style;
+        style.paddingLeft = l+'px';
+        style.paddingRight = r+'px';
+        style.setProperty('--ls-left', l+'px');
+        style.setProperty('--ls-right', r+'px');
+      }, [left,right]);
+    }
+    await page.waitForFunction(([l,r]) => {
+      const rect = selector => document.querySelector(selector)?.getBoundingClientRect();
+      const chart = rect('[data-acg-chart-series]');
+      const plot = rect('[data-acg-chart-series] tr td:nth-child(2)');
+      const axis = rect('[data-acg-chart-series] tr td:last-child');
+      const controls = document.querySelectorAll(
+        '[data-acg-mobile-audit-header], [data-mobile-v4-badge], [data-landscape-panel], [data-acg-mobile-audit-palette], [data-mobile-chart-clock]'
+      );
+      return chart?.left === 0 && chart.right === innerWidth &&
+        plot?.left === 0 && axis?.right === innerWidth &&
+        axis.width >= r+52 && axis.width <= r+60 && controls.length >= 6 &&
+        [...controls].every(el => {
+          const box = el.getBoundingClientRect();
+          return box.left >= l && box.right <= innerWidth-r;
+        });
+    }, [left,right]);
+    assert(await page.evaluate(() => window.managedCanvas.isConnected));
+    assert.equal(await page.locator('[data-mobile-v4-accepted]').count(),2);
+  }
+  assert.deepEqual((await state()).commands,[]);
   const select = id => page.locator('[data-mobile-v4-badge$="'+id+':entry"]').tap();
   await select('p1');
   for (const action of ['Break-even','Close 50%']) {
