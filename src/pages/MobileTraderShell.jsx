@@ -7,6 +7,8 @@ import { mobileSizingPreferenceKey } from '../utils/mobileV4Preferences.js';
 import { mobileRecoveryKey } from '../utils/mobileExecutionRecovery.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import MobileTradingHeader from '../components/trading-v2/MobileTradingHeader.jsx';
+import useMobileLandscape from '../hooks/useMobileLandscape.js';
+import MobileLandscapeExecutionPanel from '../components/trading-v2/MobileLandscapeExecutionPanel.jsx';
 import MobileAuditHeader from '../components/trading-v2/MobileAuditHeader.jsx';
 import { isAmbiguousExecutionError } from '../utils/executionReconciliation.js';
 import { buildChartPendingAmendment } from '../utils/pendingOrderChartMove.js';
@@ -145,6 +147,7 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
   const favorite = watchlists?.isWatched?.(activeSymbol) === true;
   const setFavorite = () => watchlists?.toggleSymbol?.(activeSymbol);
   const [chartFocus, setChartFocus] = useState(false);
+  const landscape = useMobileLandscape(mobileAudit && !chartFocus);
   const [lots, setLots] = useState(Number(prefsRef.current.lots) || 0.10);
   const [sizingMode, setSizingMode] = useState(prefsRef.current.sizingMode || 'lots');
   const [riskPercent, setRiskPercent] = useState(Number(prefsRef.current.riskPercent) || 0.5);
@@ -1291,11 +1294,12 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
         <div className="acg-mobile-reference-chart-wrap min-h-0 flex-1">
           <MarketPanel onCheckStatus={checkAuditStatus} onBreakEven={movePositionToBreakEven} onSetTrailing={setPositionTrailing} mobileTradeSelection={auditChartSelection} onMobileManagementChange={mobileAudit ? setAuditManagement : undefined} managementDisabled={readOnly || trading.commandState.pending || trading.commandState.uncertain} onMovePending={movePendingOnChart} onCancelPositionProtection={cancelPositionProtection} onChartReadout={mobileAudit ? setMobileChartReadout : undefined} market={market} tick={tick} timeframe={timeframe} setTimeframe={setTimeframe} chartMode={chartMode} setChartMode={setChartMode} selectedTool={selectedTool} setSelectedTool={setSelectedTool} favorite={favorite} setFavorite={setFavorite} fullscreen={chartFocus} onFullscreen={enterChartFocus} tradePlan={canonicalTradePlan} tradePlanLots={tradePlanLots} accountCurrency={account.currency} account={mobileAudit ? auditAccount : account} riskPercent={riskPercent} onCreateRiskOrder={createPlanFromRiskTool} onTradePlanChange={updatePlan} positions={positions} pendingOrders={pendingOrders} onModifyPending={modifyPendingOrder} onCancelPending={cancelPendingOrder} onUpdatePosition={updatePosition} onRemovePositionProtection={mobileAudit ? (id, field) => updatePosition(id, {[field]:null}) : removePositionProtectionFromChart} onRequestPositionProtection={mobileAudit ? (id, field, value) => value == null ? beginPositionProtection(field, id) : requestPositionProtectionChange(id, field, value) : requestPositionProtectionChange} onClosePosition={closePosition} historicalPosition={historicalChartContext} onClearHistoricalPosition={() => setHistoricalChartContext(null)} selectedPositionId={selectedOpenPositionId} onSelectPosition={selectOpenPosition} positionProtectionDraft={positionProtectionDraft} onPositionProtectionDraftChange={updatePositionProtectionDraft} onSelectInstrument={() => setOverlay('markets')} onIndicators={() => setOverlay('indicators')} indicators={indicators} showInstrumentHeader={false} compactMobileToolbar auditMobile={mobileAudit} fillAvailableHeight agentDrawingPort={splitAi&&!positionProtectionDraft&&!auditManagement?agentDrawingPort:null} />
         </div>
-        {splitAi?<div className="acg-mobile-ai-inline" data-mobile-ai-inline><NativeAiChat key={JSON.stringify([trading.accountId,scopedAiRuntime.sessionId,activeSymbol,timeframe])} symbol={activeSymbol} timeframe={timeframe} market={market} staffRuntime={scopedAiRuntime} agentDrawingPort={agentDrawingPort} onClose={()=>setOverlay(null)} mobile/></div>:<div className={`acg-mobile-reference-order-wrap relative z-50 shrink-0 ${mobileAudit ? 'mt-0 bg-[#101114] pb-[max(5px,env(safe-area-inset-bottom))]' : 'mt-1.5'}`}>
+        {splitAi?<div className="acg-mobile-ai-inline" data-mobile-ai-inline><NativeAiChat key={JSON.stringify([trading.accountId,scopedAiRuntime.sessionId,activeSymbol,timeframe])} symbol={activeSymbol} timeframe={timeframe} market={market} staffRuntime={scopedAiRuntime} agentDrawingPort={agentDrawingPort} onClose={()=>setOverlay(null)} mobile/></div>:<div data-landscape-panel={landscape || undefined} className={`acg-mobile-reference-order-wrap relative z-50 shrink-0 ${mobileAudit ? 'mt-0 bg-[#101114] pb-[max(5px,env(safe-area-inset-bottom))]' : 'mt-1.5'}`}>
           {mobileAudit ? <>
             {auditManagement && !canonicalTradePlan && <MobileAuditManageDock management={auditManagement} market={market} account={auditAccount}/>}
             <div hidden={Boolean(auditManagement && !canonicalTradePlan)}><MobileAuditExecutionDock
             key={`${account?.id}:${market?.symbol}:${auditPreferenceRevision}`}
+            landscape={landscape}
             onPreferenceChange={setAuditSizingPreference}
             recoveryRequired={auditUnknownSubmission || trading.commandState.uncertain}
             recoveryMessage={auditRecoveryMessage}
@@ -1311,7 +1315,12 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
             exposureAllowed={exposure.allowed && !readOnly && !auditUnknownSubmission}
             exposureBlockReason={auditUnknownSubmission ? 'Verify your previous order before submitting again.' : exposure.reason}
             commandPending={auditSubmitting || auditCheckingStatus || trading.commandState.pending}
-          /></div></> : <ExecutionPanel
+          /></div>
+            {landscape && <MobileLandscapeExecutionPanel
+              key={auditManagement?.owner?.id || 'order'}
+              hasTradeBadges={activeOpenPositions.length > 0 || pendingOrders.some(order => order.symbol === market?.symbol)}
+            />}
+          </> : <ExecutionPanel
             market={market}
             account={account}
             exposureAllowed={exposure.allowed}
@@ -1349,13 +1358,13 @@ export default function MobileTraderShell({ market, tick, markets = [], activeSy
 
   return (
     <div className="min-h-dvh bg-black font-sans text-[#f5f8fb] antialiased">
-      <main ref={shellRef} className={`acg-mobile-safe-shell relative mx-auto h-dvh w-full overflow-hidden overscroll-none bg-black ${chartFocus ? 'max-w-none' : 'max-w-[460px]'}`}>
+      <main ref={shellRef} data-acg-mobile-landscape={landscape || undefined} className={`acg-mobile-safe-shell relative mx-auto h-dvh w-full overflow-hidden overscroll-none bg-black ${chartFocus ? 'max-w-none' : 'max-w-[460px]'}`}>
         {chartFocus ? (
           <MobileScalperMode market={market} tick={tick} timeframe={timeframe} setTimeframe={setTimeframe} chartMode={chartMode} setChartMode={setChartMode} selectedTool={selectedTool} setSelectedTool={setSelectedTool} lots={lots} setLots={setLots} sizingMode={sizingMode} setSizingMode={setSizingMode} riskPercent={riskPercent} setRiskPercent={setRiskPercent} orderType={orderType} setOrderType={setOrderType} tradePlan={canonicalTradePlan} tradePlanLots={tradePlanLots} onStartPlan={startPlan} onCancelPlan={cancelPlan} onExecutePlan={executePlan} onModifyPlan={modifyPlan} onManualOrder={manualOrder} onTradePlanChange={updatePlan} onCreateRiskOrder={createPlanFromRiskTool} positions={positions} pendingOrders={pendingOrders} onModifyPending={modifyPendingOrder} onCancelPending={cancelPendingOrder} onUpdatePosition={updatePosition} onRemovePositionProtection={removePositionProtectionFromChart} onRequestPositionProtection={requestPositionProtectionChange} onClosePosition={closePosition} historicalPosition={historicalChartContext} onClearHistoricalPosition={() => setHistoricalChartContext(null)} selectedPositionId={selectedOpenPositionId} onSelectPosition={selectOpenPosition} positionProtectionDraft={positionProtectionDraft} onPositionProtectionDraftChange={updatePositionProtectionDraft} selectedPosition={selectedOpenPosition} positionProtectionAvailable={positionProtectionAvailable} onBeginPositionProtection={beginPositionProtection} onApplyPositionProtection={applyPositionProtection} onCancelPositionProtection={cancelPositionProtection} positionProtectionSaving={positionProtectionSaving} onIndicators={() => setOverlay('indicators')} indicators={indicators} account={account} plannedRisk={plannedRisk} exposureAllowed={exposure.allowed} exposureBlockReason={exposure.reason} onExit={exitChartFocus} />
         ) : chartContent}
 
         <ExecutionStatus event={executionEvent} instrument={market} onDismiss={() => setExecutionEvent(null)} />
-        {notice && <div className="fixed left-1/2 top-[calc(52px+env(safe-area-inset-top))] z-[120] w-[calc(100%-24px)] max-w-[420px] -translate-x-1/2 rounded-xl border border-white/[0.08] bg-[#101010]/95 px-3 py-2.5 text-center text-[10px] font-semibold text-[#dce9f2] shadow-[0_16px_48px_rgba(0,0,0,.45)] backdrop-blur-xl">{notice}</div>}
+        {notice && (!landscape || notice !== executionEvent?.message) && <div data-landscape-secondary-notice={landscape && executionEvent ? true : undefined} className="fixed left-1/2 top-[calc(52px+env(safe-area-inset-top))] z-[120] w-[calc(100%-24px)] max-w-[420px] -translate-x-1/2 rounded-xl border border-white/[0.08] bg-[#101010]/95 px-3 py-2.5 text-center text-[10px] font-semibold text-[#dce9f2] shadow-[0_16px_48px_rgba(0,0,0,.45)] backdrop-blur-xl">{notice}</div>}
 
         {overlay === 'markets' && (
           <MobileInstrumentSheet auditMobile={mobileAudit}

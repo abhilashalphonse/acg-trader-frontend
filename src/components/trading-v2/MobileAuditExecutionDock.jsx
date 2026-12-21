@@ -35,6 +35,7 @@ function popTitle(field) {
  * No action in this component directly calls an execution service.
  */
 export default function MobileAuditExecutionDock({
+  landscape = false,
   market, account, tradePlan, onStartPlan, onCancelPlan, onExecutePlan,
   onTradePlanChange, exposureAllowed, exposureBlockReason,
   commandPending = false, recoveryRequired = false, onCheckStatus, recoveryMessage, onPreferenceChange, onOpenTrades,
@@ -196,6 +197,16 @@ export default function MobileAuditExecutionDock({
   if (!exposureAllowed && exposureBlockReason !== 'Trading temporarily unavailable') helper = exposureBlockReason || 'Trading unavailable';
 
   const showInput = openPanel && ['size', 'entry', 'sl', 'tp'].includes(openPanel);
+  const sizing = preview || indicative;
+  const summary = landscape && (openPanel === 'size' || openPanel === 'modes') && (
+    <div className="ls-summary">
+      <div>{helper}</div>
+      {mode !== 'margin' && sizing?.canExecute && hasNumber(sizing.margin) &&
+        <div>Margin {money(sizing.margin, account?.currency)}</div>}
+      {!isRisk(mode) && hasNumber(preview?.lossAtStop) &&
+        <div>Est. risk at SL {money(preview.lossAtStop, account?.currency)}</div>}
+    </div>
+  );
   if (recoveryRequired) return <section data-acg-mobile-audit-dock data-mobile-recovery className="mx-[6px] shrink-0 rounded-[8px] border border-white/10 bg-[#101114] p-2 text-[#eeeef0]">
     <div className="flex h-8 items-center text-[12px] font-semibold">Check previous trade</div>
     <div className="flex h-5 items-center truncate text-[11px] text-[#b7bec6]" role="status">{recoveryMessage || 'Outcome unconfirmed. New orders are paused.'}</div>
@@ -230,11 +241,27 @@ export default function MobileAuditExecutionDock({
           <button type="button" disabled={commandPending || !editing} onClick={() => selectProtection('tp')} aria-label="Set take profit" title="Place on chart; tap again for precise editing" className="min-h-8 rounded-[6px] border border-white/[0.10] bg-white/[0.035] px-2 text-[12px] font-medium text-[#d8dce0] disabled:opacity-45">
             TP {validPositive(tradePlan?.tp) ? '✓' : '+'}
           </button>
-          {editing && <button type="button" disabled={commandPending} onClick={cancel} aria-label="Cancel draft" className="grid size-8 place-items-center text-[#aab0b7]"><X size={14}/></button>}
+          {editing && !landscape && <button type="button" disabled={commandPending} onClick={cancel} aria-label="Cancel draft" className="grid size-8 place-items-center text-[#aab0b7]"><X size={14}/></button>}
         </div>
       </div>
+      {landscape && editing && (validPositive(tradePlan.sl) || validPositive(tradePlan.tp)) && (
+        <div className="ls-protection">
+          {['sl', 'tp'].map(field => {
+            const label = field === 'sl' ? 'Stop loss' : 'Take profit';
+            const set = validPositive(tradePlan[field]);
+            return <div key={field}>
+              <button type="button" disabled={commandPending} onClick={() => selectProtection(field)}>
+                <span>{label}<small>Price <ChevronDown size={11}/></small></span>
+                <strong>{set ? formatInstrumentPrice(tradePlan[field],market) : '+'}</strong>
+              </button>
+              {set && <button type="button" disabled={commandPending} aria-label={'Remove ' + label.toLowerCase()}
+                onClick={() => { invalidate({ [field]:null }); setOpenPanel(null); }}><X size={14}/></button>}
+            </div>;
+          })}
+        </div>
+      )}
       {/* Row 2: derived meaning follows mode. It never claims missing values equal zero. */}
-      <div title={helper} aria-live="polite" className="flex h-[20px] min-w-0 items-center justify-center overflow-hidden text-center text-[11px] font-medium tabular-nums text-[#b7bec6]">
+      <div title={helper} data-landscape-warning={landscape && Boolean(localError || !exposureAllowed || (isRisk(mode) && !validPositive(tradePlan?.sl))) || undefined} aria-live="polite" className="flex h-[20px] min-w-0 items-center justify-center overflow-hidden text-center text-[11px] font-medium tabular-nums text-[#b7bec6]">
         <span className="block w-full truncate">{localError || helper}</span>
       </div>
       {/* Row 3: direction, inline sizing and explicit review/confirmation. */}
@@ -260,12 +287,15 @@ export default function MobileAuditExecutionDock({
       {openPanel === 'order' && <div className="absolute bottom-full left-0 z-[90] mb-1 w-[174px] rounded-[8px] border border-white/[0.12] bg-[#17191d] p-1 shadow-xl" role="group" aria-label="Order types">
         {ORDER_TYPES.map(([id, label]) => <button type="button" key={id} className={`block min-h-9 w-full rounded-[6px] px-3 text-left text-[12px] ${type === id ? 'bg-[#e8eaeb] text-black' : 'text-[#d1d8de]'}`} onClick={() => selectOrderType(id)}>{label}</button>)}
         {editing && tradePlan?.pending && <button type="button" className="min-h-9 w-full border-t border-white/[0.08] px-3 text-left text-[12px] text-[#d1d8de]" onClick={() => openEditor('entry')}>Edit entry price</button>}
+        {landscape && editing && <button type="button" disabled={commandPending} onClick={cancel} className="ls-cancel">Cancel draft</button>}
       </div>}
       {openPanel === 'modes' && <div className="absolute bottom-full left-1/3 z-[90] mb-1 w-[170px] rounded-[8px] border border-white/[0.12] bg-[#17191d] p-1 shadow-xl" role="group" aria-label="Sizing modes">
+        {summary}
         {MODES.map(([id, label]) => <button type="button" key={id} className={`block min-h-9 w-full rounded-[6px] px-3 text-left text-[12px] ${mode === id ? 'bg-[#e8eaeb] text-black' : 'text-[#d1d8de]'}`} onClick={() => updateMode(id)}>{label}</button>)}
       </div>}
       {showInput && <div className="absolute bottom-full left-1/2 z-[90] mb-1 max-h-[max(120px,calc(100dvh-180px))] w-[min(300px,calc(100vw-24px))] -translate-x-1/2 overflow-y-auto overscroll-contain rounded-[8px] border border-white/[0.12] bg-[#17191d] p-3" role="dialog" aria-label={popTitle(openPanel)}>
         <div className="mb-2 flex items-center justify-between text-[12px] font-semibold"><span>{popTitle(openPanel)}</span><button type="button" onClick={() => setOpenPanel(null)} aria-label="Close editor"><X size={15}/></button></div>
+        {summary}
         {openPanel === 'size' && <button type="button" className="mb-2 flex min-h-9 w-full items-center justify-between rounded-[6px] border border-white/[0.08] bg-[#0e1012] px-2 text-[12px]" onClick={() => setOpenPanel('modes')}>
           {labels[mode]}<ChevronDown size={13}/>
         </button>}

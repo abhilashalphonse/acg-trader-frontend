@@ -902,7 +902,14 @@ export default function TradingChart({
           loading: false,
         };
         renderIndicators(chart, bars);
-        chart.timeScale().setVisibleLogicalRange(initialChartRange(bars.length, visibleBars(), chartRightBars));
+        // Direct phone landscape loads use the portrait candle spacing. Subsequent
+        // rotations resize the existing time scale and preserve the user's zoom.
+        const phoneWidth = mobileReference && host.closest('[data-acg-mobile-landscape="true"]')
+          ? Math.min(window.screen.width, window.screen.height) : 0;
+        const initialBars = phoneWidth
+          ? Math.max(visibleBars(), Math.round((visibleBars() + chartRightBars) * (host.clientWidth - 54) / Math.max(1, phoneWidth - 54)) - chartRightBars)
+          : visibleBars();
+        chart.timeScale().setVisibleLogicalRange(initialChartRange(bars.length, initialBars, chartRightBars));
         setRealtimeTracking(true);
         initialLoadCompleteRef.current = true;
         // Mobile layout height/width can settle after the first candle render
