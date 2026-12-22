@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { RotateCcw } from 'lucide-react';
 import { hasCompactPhoneScreen } from '../../hooks/useMobileLandscape.js';
 import DrawingControls, { DrawingUndo } from './DrawingControls.jsx';
 import { isOverlay } from '../../utils/studyCatalog.js';
@@ -1426,6 +1427,26 @@ export function OpenPositionGroupGuide({ symbol, positions = [], hoveredPosition
   </div>;
 }
 
+function AutoScaleButton({ api, mobile = false }) {
+  // Read the native mode so dragging or resetting the axis also updates the button.
+  const enabled = useSyncExternalStore(api.subscribe, api.autoScaleEnabled);
+  return (
+    <button
+      type="button"
+      aria-label="Auto price scale"
+      aria-pressed={enabled}
+      title={enabled ? 'Turn off automatic price scaling' : 'Fit prices to the visible candles'}
+      onClick={api.toggleAutoScale}
+      className={`inline-flex w-12 shrink-0 touch-manipulation items-center justify-center gap-1 font-sans text-[10px] font-semibold transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-inset
+        ${mobile ? 'h-full' : 'h-5 rounded'}
+        ${enabled ? 'bg-teal-950 text-[#63edcf]' : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800'}`}
+    >
+      <span aria-hidden="true" className={`size-1.5 rounded-full border border-current ${enabled ? 'bg-current' : ''}`} />
+      Auto
+    </button>
+  );
+}
+
 export default function ChartArea({
   symbol,
   instrument = null,
@@ -1908,20 +1929,21 @@ export default function ChartArea({
             <button
               type="button"
               onClick={() => coordinateApi?.resetView?.()}
-              className="font-mono text-[8px] font-medium text-[#7F8993] transition hover:text-[#D9E0E6]"
+              className={publicAccess ? 'font-mono text-[8px] font-medium text-[#7F8993] transition hover:text-[#D9E0E6]' : 'grid size-5 place-items-center rounded text-[#939ea9] hover:bg-white/10'}
               title="Return to live chart and restore the default view"
             >
-              Auto
+              {publicAccess ? 'Auto' : <RotateCcw aria-hidden="true" size={12} />}
             </button>
+            {!publicAccess && coordinateApi && <AutoScaleButton api={coordinateApi} />}
           </div>
         )}
         </div>
 
         {drawingToolbarOverlay && !tradePlan && (
-          <div data-mobile-chart-clock className="pointer-events-auto absolute bottom-0 right-0 z-30 flex h-5 items-center overflow-hidden rounded-tl-[4px] border-l border-t border-white/[0.08] bg-black/88 text-[7px] font-medium text-[#7E8994] shadow-[-4px_-2px_10px_rgba(0,0,0,.22)] backdrop-blur-sm">
+          <div data-mobile-chart-clock className="pointer-events-auto absolute bottom-0 right-0 z-30 flex h-6 items-center overflow-hidden rounded-tl-[4px] border-l border-t border-white/[0.08] bg-black/88 text-[7px] font-medium text-[#7E8994] shadow-[-4px_-2px_10px_rgba(0,0,0,.22)] backdrop-blur-sm">
             <span className="border-r border-white/[0.07] px-1.5">{chartTimezoneLabel(chartSettings?.timezone || 'UTC', instrument)}</span>
             <span className="border-r border-white/[0.07] px-1.5 font-mono font-semibold tabular-nums text-[#B9C2CA]" title="Current chart time">{formatChartClock(clockNow, chartSettings?.timezone || 'UTC', instrument)}</span>
-            <button type="button" onClick={() => coordinateApi?.resetView?.()} className="h-full px-1.5 font-semibold text-[#929DA7] transition active:bg-white/[0.05] active:text-[#F1F4F6]" title="Return to live chart and restore the default view">Auto</button>
+            {coordinateApi && <AutoScaleButton api={coordinateApi} mobile />}
           </div>
         )}
       </div>

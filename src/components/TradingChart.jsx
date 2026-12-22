@@ -605,6 +605,14 @@ export default function TradingChart({
       }
     };
     timeScale.subscribeVisibleLogicalRangeChange(visibleRangeHandler);
+    const priceAxis = chart.priceScale('right');
+    const scaleListeners = new Set();
+    const setAutoScale = enabled => {
+      priceAxis.setAutoScale(enabled);
+      // Price-only changes don't emit a visible time range event. Reproject
+      // price-based drawings and orders without scrolling to the last bar.
+      scaleListeners.forEach(schedule => schedule());
+    };
     const coordinateApi = {
       // Native viewport history is the evidence for visual annotations.
       // No quote age, exchange session, or server history synchronization gate.
@@ -748,8 +756,16 @@ export default function TradingChart({
         });
         if (!chartElement.dispatchEvent(forwarded)) event.preventDefault();
       },
+      autoScaleEnabled() {
+        return chartRef.current === chart && priceAxis.options().autoScale;
+      },
+      toggleAutoScale() {
+        if (chartRef.current === chart && priceAxis.getVisibleRange()) {
+          setAutoScale(!priceAxis.options().autoScale);
+        }
+      },
       fitContent() {
-        chart.priceScale('right').applyOptions({ autoScale: true });
+        setAutoScale(true);
         timeScale.fitContent();
       },
       focusTime(time) {
@@ -765,7 +781,7 @@ export default function TradingChart({
       resetView() {
         const lastIndex = barsRef.current.length - 1;
         if (lastIndex >= 0) {
-          chart.priceScale('right').applyOptions({ autoScale: true });
+          setAutoScale(true);
           timeScale.setVisibleLogicalRange(initialChartRange(lastIndex + 1, visibleBars(), chartRightBars));
         }
       },
@@ -778,7 +794,10 @@ export default function TradingChart({
         timeScale.subscribeVisibleLogicalRangeChange(schedule);
         timeScale.subscribeSizeChange(schedule);
         series.subscribeDataChanged(schedule);
+        scaleListeners.add(schedule);
         host.addEventListener('pointermove', schedule);
+        host.addEventListener('dblclick', schedule);
+        host.addEventListener('touchend', schedule, { passive: true });
         host.addEventListener('wheel', schedule, { passive: true });
         window.addEventListener('pointerup', schedule);
         const observer = new ResizeObserver(schedule);
@@ -790,7 +809,10 @@ export default function TradingChart({
           timeScale.unsubscribeVisibleLogicalRangeChange(schedule);
           timeScale.unsubscribeSizeChange(schedule);
           series.unsubscribeDataChanged(schedule);
+          scaleListeners.delete(schedule);
           host.removeEventListener('pointermove', schedule);
+          host.removeEventListener('dblclick', schedule);
+          host.removeEventListener('touchend', schedule);
           host.removeEventListener('wheel', schedule);
           window.removeEventListener('pointerup', schedule);
           observer.disconnect();
