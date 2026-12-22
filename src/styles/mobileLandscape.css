@@ -24,6 +24,57 @@
   & [data-mobile-chart-clock] {right:var(--ls-right)}
   & :is(.acg-mobile-study-label,[data-study-pane]) {margin-left:var(--ls-left);margin-right:var(--ls-right)}
 }
+/* One native scroll surface between the fixed tool buttons. Keep the list
+   unpositioned so the toggle, thumb and Delete anchor to the rail. */
+[data-acg-mobile-landscape="true"] [data-acg-mobile-audit-palette][data-drawing-expanded] {
+  --tools-top:82px;
+  --tools-bottom:44px;
+  bottom:28px;
+  max-height:none;
+  overflow:clip;
+  touch-action:pan-y;
+  & [data-drawing-list] {
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    width:100%;
+    min-height:0;
+    flex:1;
+    margin:40px 0 42px;
+    overflow-y:auto;
+    overflow-x:hidden;
+    overscroll-behavior:contain;
+    scrollbar-width:none;
+    border-block:1px solid #303237;
+    padding-block:2px;
+  }
+  & [data-drawing-list]::-webkit-scrollbar {display:none}
+  & [data-drawing-list]::after {
+    content:"";
+    position:absolute;
+    pointer-events:none;
+    right:1px;
+    width:2px;
+    height:24px;
+    border-radius:2px;
+    background:#9197a3;
+    top:calc(var(--tools-top) + var(--drawing-scroll,0) * (100% - var(--tools-top) - var(--tools-bottom) - 24px));
+  }
+  & [data-acg-mobile-audit-palette-expanded] {
+    flex:none;
+    overflow:visible;
+    border:0;
+    padding-top:2px;
+  }
+  & [data-acg-mobile-audit-palette-toggle],
+  & [data-v4-drawing-control="delete"] {
+    position:absolute;
+    left:2px;
+  }
+  & [data-acg-mobile-audit-palette-toggle] {top:41px}
+  & [data-v4-drawing-control="delete"] {bottom:2px}
+  & .acg-draw-separator {display:none}
+}
 [data-acg-mobile-landscape="true"] [data-landscape-secondary-notice] {
   top:auto;
   bottom:calc(30px + env(safe-area-inset-bottom,0px));
