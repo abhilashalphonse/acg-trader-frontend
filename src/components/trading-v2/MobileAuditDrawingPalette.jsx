@@ -1,8 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Ellipsis, RotateCcw, Plus, CandlestickChart, ChartNoAxesCombined, ScanLine } from 'lucide-react';
 import { V4_DRAWING_TOOL_SECTIONS, DRAWING_TOOL_LABELS } from '../../utils/drawingTools.js';
 import DrawingControls from './DrawingControls.jsx';
 import { DRAWING_TOOL_ICONS } from './DrawingToolIcons.jsx';
+
+function updateScrollIndicator(list) {
+  const range = list.scrollHeight - list.clientHeight;
+  const progress = range > 0 ? Math.min(1, Math.max(0, list.scrollTop / range)) : 0;
+  list.style.setProperty('--drawing-scroll', String(progress));
+}
 
 export default function MobileAuditDrawingPalette({
   chartMode = 'candles', onChartMode, onFitView, onResetView,
@@ -12,6 +18,19 @@ export default function MobileAuditDrawingPalette({
   ...controls
 }) {
   const [expanded, setExpanded] = useState(false);
+  const listRef = useRef(null);
+  useEffect(() => {
+    if (!expanded) return;
+    const list = listRef.current;
+    const update = () => updateScrollIndicator(list);
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    list.addEventListener('scroll', update);
+    return () => {
+      observer.disconnect();
+      list.removeEventListener('scroll', update);
+    };
+  }, [expanded]);
   useEffect(()=>{if(tradePlanActive)setExpanded(false);},[tradePlanActive]);
   const choice = (id) => {
     if (tradePlanActive) return;
@@ -50,42 +69,45 @@ export default function MobileAuditDrawingPalette({
   return (
     <aside
       data-acg-mobile-audit-palette
+      data-drawing-expanded={expanded || undefined}
       aria-label="Chart drawing tools"
       className="pointer-events-auto absolute left-[12px] top-[12px] z-[48] flex w-[43px] max-h-[min(72dvh,calc(100%_-_24px),560px)] flex-col items-center gap-[2px] overflow-y-auto overscroll-contain rounded-[6px] border border-white/[0.10] bg-[#15171b] p-[2px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {toolButton('cursor', true)}
-      {toolButton('trendline', true)}
-      <button
-        type="button"
-        data-acg-mobile-audit-palette-toggle
-        aria-label={expanded ? 'Collapse drawing tools' : 'Expand drawing tools'}
-        aria-expanded={expanded}
-        onClick={() => setExpanded(value => !value)}
-        className={`grid h-[37px] w-[37px] shrink-0 place-items-center rounded-[6px] text-[#e0e4e8] transition-colors ${expanded ? 'bg-white/[0.09]' : 'active:bg-white/[0.08]'}`}
-        title={expanded ? 'Collapse all drawing tools' : 'Expand all drawing tools'}
-      ><Ellipsis size={22} strokeWidth={2.2}/></button>
+      <div className="contents" data-drawing-list ref={listRef}>
+        {toolButton('trendline', true)}
+        <button
+          type="button"
+          data-acg-mobile-audit-palette-toggle
+          aria-label={expanded ? 'Collapse drawing tools' : 'Expand drawing tools'}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(value => !value)}
+          className={`grid h-[37px] w-[37px] shrink-0 place-items-center rounded-[6px] text-[#e0e4e8] transition-colors ${expanded ? 'bg-white/[0.09]' : 'active:bg-white/[0.08]'}`}
+          title={expanded ? 'Collapse all drawing tools' : 'Expand all drawing tools'}
+        ><Ellipsis size={22} strokeWidth={2.2}/></button>
 
-      {expanded && (
-        <div data-acg-mobile-audit-palette-expanded className="flex w-full min-h-[44px] flex-col overflow-y-auto overscroll-contain [scrollbar-width:none] items-center gap-[2px] border-t border-white/[0.10] pt-[4px]">
-          {V4_DRAWING_TOOL_SECTIONS.map(section => {
-            const ids = section.tools.filter(id => id !== 'cursor' && id !== 'trendline');
-            if (!ids.length) return null;
-            return (
-              <React.Fragment key={section.id}>
-                <span className="sr-only">{section.label}</span>
-                {section.id !== 'lines' && <div className="my-[3px] h-px w-[26px] shrink-0 bg-white/[0.12]" aria-hidden="true"/>}
-                {ids.map(id => toolButton(id))}
-              </React.Fragment>
-            );
-          })}
-          <div className="my-[3px] h-px w-[26px] shrink-0 bg-white/[0.12]" aria-hidden="true"/>
-          {onChartMode && controlButton('candles','Candlestick chart',CandlestickChart,()=>onChartMode('candles'),chartMode==='candles')}
-          {onChartMode && controlButton('line','Line chart',ChartNoAxesCombined,()=>onChartMode('line'),chartMode==='line')}
-          {onFitView && controlButton('fit','Fit chart',ScanLine,onFitView)}
-          {onResetView && controlButton('reset','Return to live chart',RotateCcw,onResetView)}
-        </div>
-      )}
-      <DrawingControls {...controls} collapsed={!expanded} tradePlanActive={tradePlanActive}/>
+        {expanded && (
+          <div data-acg-mobile-audit-palette-expanded className="flex w-full min-h-[44px] flex-col overflow-y-auto overscroll-contain [scrollbar-width:none] items-center gap-[2px] border-t border-white/[0.10] pt-[4px]">
+            {V4_DRAWING_TOOL_SECTIONS.map(section => {
+              const ids = section.tools.filter(id => id !== 'cursor' && id !== 'trendline');
+              if (!ids.length) return null;
+              return (
+                <React.Fragment key={section.id}>
+                  <span className="sr-only">{section.label}</span>
+                  {section.id !== 'lines' && <div className="my-[3px] h-px w-[26px] shrink-0 bg-white/[0.12]" aria-hidden="true"/>}
+                  {ids.map(id => toolButton(id))}
+                </React.Fragment>
+              );
+            })}
+            <div className="my-[3px] h-px w-[26px] shrink-0 bg-white/[0.12]" aria-hidden="true"/>
+            {onChartMode && controlButton('candles','Candlestick chart',CandlestickChart,()=>onChartMode('candles'),chartMode==='candles')}
+            {onChartMode && controlButton('line','Line chart',ChartNoAxesCombined,()=>onChartMode('line'),chartMode==='line')}
+            {onFitView && controlButton('fit','Fit chart',ScanLine,onFitView)}
+            {onResetView && controlButton('reset','Return to live chart',RotateCcw,onResetView)}
+          </div>
+        )}
+        <DrawingControls {...controls} collapsed={!expanded} tradePlanActive={tradePlanActive}/>
+      </div>
     </aside>
   );
 }

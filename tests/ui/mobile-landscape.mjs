@@ -46,6 +46,35 @@ async function run(browser, engine) {
     window.original = [document.querySelector('canvas'), document.querySelector('[data-acg-mobile-audit-dock]')];
   });
   const socketCount = sockets.length;
+  await tap('Expand drawing tools');
+  const rail = page.locator('[data-acg-mobile-audit-palette]');
+  const list = rail.locator('[data-drawing-list]');
+  const pinned = () => rail.evaluate(node => [...node.querySelectorAll(
+    '[aria-label="Select / move"], [data-acg-mobile-audit-palette-toggle], [data-v4-drawing-control="delete"]'
+  )].map(el => {
+    const {x,y,width,height} = el.getBoundingClientRect();
+    return [x,y,el.contains(document.elementFromPoint(x+width/2,y+height/2))];
+  }));
+  const fixed = await pinned();
+  assert.equal(fixed.length,3);
+  assert(fixed.every(([, ,hit]) => hit));
+  assert(await rail.evaluate(node => {
+    const scrollable = [node, ...node.querySelectorAll('*')].filter(el =>
+      /^(auto|scroll)$/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight);
+    return scrollable.length === 1 && scrollable[0].hasAttribute('data-drawing-list') && scrollable[0].clientHeight >= 150;
+  }));
+  for (const name of ['Fibonacci retracement','Long position risk tool','Short position risk tool']) {
+    await tap(name);
+    assert.equal(await button(name).getAttribute('aria-pressed'),'true');
+    assert.deepEqual(await pinned(),fixed);
+    await tap('Select / move');
+  }
+  await list.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  assert.deepEqual(await pinned(),fixed);
+  await tap('Magnet mode');
+  await page.getByRole('dialog',{name:'Magnet mode'}).getByRole('button',{name:/^Off/}).tap();
+  await tap('Collapse drawing tools');
+  assert.deepEqual((await state()).commands,[]);
   const grip = await button('Move execution panel').boundingBox();
   await page.mouse.move(grip.x+12,grip.y+12);
   await page.mouse.down();
