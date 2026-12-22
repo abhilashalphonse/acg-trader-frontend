@@ -20,7 +20,7 @@ import { DRAWING_TOOL_GROUPS, DRAWING_TOOL_LABELS } from '../../utils/drawingToo
 import { DRAWING_TOOL_ICONS } from './DrawingToolIcons.jsx';
 import V4DrawingToolbar from './v4/V4DrawingToolbar.jsx';
 import MobileAuditDrawingPalette from './MobileAuditDrawingPalette.jsx';
-import { chartTimezoneLabel, formatChartClock } from '../../utils/desktopChartSettings.js';
+import { chartTimezoneLabel, desktopChartPalette, formatChartClock } from '../../utils/desktopChartSettings.js';
 
 const MOBILE_HIDDEN_DRAWING_TOOLS = new Set([
   'ray',
@@ -1427,7 +1427,7 @@ export function OpenPositionGroupGuide({ symbol, positions = [], hoveredPosition
   </div>;
 }
 
-function AutoScaleButton({ api, mobile = false }) {
+function AutoScaleButton({ api, light = false }) {
   // Read the native mode so dragging or resetting the axis also updates the button.
   const enabled = useSyncExternalStore(api.subscribe, api.autoScaleEnabled);
   return (
@@ -1437,11 +1437,11 @@ function AutoScaleButton({ api, mobile = false }) {
       aria-pressed={enabled}
       title={enabled ? 'Turn off automatic price scaling' : 'Fit prices to the visible candles'}
       onClick={api.toggleAutoScale}
-      className={`inline-flex w-12 shrink-0 touch-manipulation items-center justify-center gap-1 font-sans text-[10px] font-semibold transition-colors focus-visible:outline focus-visible:outline-1 focus-visible:outline-inset
-        ${mobile ? 'h-full' : 'h-5 rounded'}
-        ${enabled ? 'bg-teal-950 text-[#63edcf]' : 'bg-zinc-900 text-zinc-300 hover:bg-zinc-800'}`}
+      className={`inline-flex h-6 w-11 shrink-0 touch-manipulation items-center justify-center rounded font-sans text-[11px] font-medium leading-none transition-colors focus-visible:outline-1! focus-visible:-outline-offset-1!
+        ${light
+          ? 'text-slate-600 hover:bg-slate-100 aria-pressed:bg-slate-200 aria-pressed:text-slate-950 aria-pressed:hover:bg-slate-300 focus-visible:outline-slate-600!'
+          : 'text-zinc-400 hover:bg-white/5 aria-pressed:bg-[#24262a] aria-pressed:text-[#f0f1f2] aria-pressed:hover:bg-[#303238]'}`}
     >
-      <span aria-hidden="true" className={`size-1.5 rounded-full border border-current ${enabled ? 'bg-current' : ''}`} />
       Auto
     </button>
   );
@@ -1576,6 +1576,7 @@ export default function ChartArea({
   const auditMobilePalette = auditMobile && drawingToolbarOverlay;
   const chartCanvasTheme = desktopEnhanced && !mobileReference && !auditMobile && chartSettings?.theme === 'light'
     ? 'light' : 'dark';
+  const chartPalette = desktopChartPalette(chartCanvasTheme);
   const visibleToolGroups = useMemo(
     () => (mobileReference && !auditMobilePalette
       ? toolGroups
@@ -1923,27 +1924,36 @@ export default function ChartArea({
         />}
 
         {!compactContext && !drawingToolbarOverlay && !tradePlan && (!embedded || desktopEnhanced) && (
-          <div className="pointer-events-auto absolute bottom-2 right-[64px] z-30 flex items-center gap-2 font-mono text-[8px] font-medium tabular-nums text-[#737D87]">
+          <div
+            className={`pointer-events-auto absolute z-30 flex items-center font-mono font-medium tabular-nums ${publicAccess
+              ? 'bottom-2 right-[64px] gap-2 text-[8px] text-[#737D87]'
+              : 'bottom-0 right-0 h-7 gap-1.5 border-t px-2 text-[10px]'}`}
+            style={publicAccess ? undefined : {
+              backgroundColor: chartPalette.background,
+              borderColor: chartPalette.border,
+              color: chartPalette.instrumentMuted,
+            }}
+          >
             <span>{chartTimezoneLabel(chartSettings?.timezone || 'UTC', instrument)}</span>
-            <span className="text-[#9AA4AE]" title="Current chart time">{formatChartClock(clockNow, chartSettings?.timezone || 'UTC', instrument)}</span>
+            <span className={chartCanvasTheme === 'light' ? 'text-slate-800' : 'text-[#9AA4AE]'} title="Current chart time">{formatChartClock(clockNow, chartSettings?.timezone || 'UTC', instrument)}</span>
             <button
               type="button"
               onClick={() => coordinateApi?.resetView?.()}
-              className={publicAccess ? 'font-mono text-[8px] font-medium text-[#7F8993] transition hover:text-[#D9E0E6]' : 'grid size-5 place-items-center rounded text-[#939ea9] hover:bg-white/10'}
+              className={publicAccess ? 'font-mono text-[8px] font-medium text-[#7F8993] transition hover:text-[#D9E0E6]' : 'grid size-6 place-items-center rounded hover:bg-current/10'}
               title="Return to live chart and restore the default view"
             >
-              {publicAccess ? 'Auto' : <RotateCcw aria-hidden="true" size={12} />}
+              {publicAccess ? 'Auto' : <RotateCcw aria-hidden="true" size={14} />}
             </button>
-            {!publicAccess && coordinateApi && <AutoScaleButton api={coordinateApi} />}
+            {!publicAccess && coordinateApi && <AutoScaleButton api={coordinateApi} light={chartCanvasTheme === 'light'} />}
           </div>
         )}
         </div>
 
         {drawingToolbarOverlay && !tradePlan && (
-          <div data-mobile-chart-clock className="pointer-events-auto absolute bottom-0 right-0 z-30 flex h-6 items-center overflow-hidden rounded-tl-[4px] border-l border-t border-white/[0.08] bg-black/88 text-[7px] font-medium text-[#7E8994] shadow-[-4px_-2px_10px_rgba(0,0,0,.22)] backdrop-blur-sm">
-            <span className="border-r border-white/[0.07] px-1.5">{chartTimezoneLabel(chartSettings?.timezone || 'UTC', instrument)}</span>
-            <span className="border-r border-white/[0.07] px-1.5 font-mono font-semibold tabular-nums text-[#B9C2CA]" title="Current chart time">{formatChartClock(clockNow, chartSettings?.timezone || 'UTC', instrument)}</span>
-            {coordinateApi && <AutoScaleButton api={coordinateApi} mobile />}
+          <div data-mobile-chart-clock className="pointer-events-auto absolute bottom-0 right-0 z-30 flex h-[26px] items-center gap-1 border-t border-[#242424] bg-[#09090B] px-1 text-[8px] font-medium text-[#939ea9]">
+            <span>{chartTimezoneLabel(chartSettings?.timezone || 'UTC', instrument)}</span>
+            <span className="pr-1 font-mono tabular-nums text-[#B9C2CA]" title="Current chart time">{formatChartClock(clockNow, chartSettings?.timezone || 'UTC', instrument)}</span>
+            {coordinateApi && <AutoScaleButton api={coordinateApi} />}
           </div>
         )}
       </div>

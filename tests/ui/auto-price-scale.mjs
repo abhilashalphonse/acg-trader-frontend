@@ -66,6 +66,15 @@ async function run(browser, width, height) {
     await page.waitForTimeout(850);
     await verify(true);
     const start = await state();
+    const chart = page.locator('[data-acg-chart-series]').first();
+    const bounds = await chart.boundingBox();
+    const corner = await chart.locator('tr:last-child td:last-child').first().boundingBox();
+    const auto = await button.boundingBox();
+    assert.ok(auto.x >= corner.x && auto.x + auto.width <= corner.x + corner.width,
+      'Auto stays below the price scale, clear of time labels');
+    // The canvas can round down to an even pixel size within its container.
+    assert.ok(auto.y >= corner.y && auto.y + auto.height <= bounds.y + bounds.height,
+      'Auto stays below the plot and inside the chart');
     const background = () => button.evaluate(node => getComputedStyle(node).backgroundColor);
     const highlighted = await background();
     await toggle();
