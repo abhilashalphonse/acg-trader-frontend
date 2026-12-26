@@ -97,11 +97,11 @@ try{
  const secure=await browser.newPage();
  try{
   await secure.goto(origin+'/terminal?acg_login=1',{waitUntil:'domcontentloaded'});
-  await secure.getByRole('button',{name:'Sign in',exact:true}).waitFor({timeout:25000});
+  await secure.getByRole('button',{name:'Log in',exact:true}).waitFor({timeout:25000});
   assert.equal(new URL(secure.url()).pathname,'/login/funded');
   assert.equal(await secure.locator('[data-acg-guest-workspace]').count(),0);
   await secure.goto(origin+'/terminal?acg_connect_prop=1',{waitUntil:'domcontentloaded'});
-  await secure.getByText('Tenant ID / identifier').waitFor({timeout:25000});
+  await secure.getByText('Provider ID').waitFor({timeout:25000});
   assert.equal(new URL(secure.url()).pathname,'/login/broker');
   assert.equal(await secure.locator('[data-acg-guest-workspace]').count(),0);
  }finally{await secure.close();}

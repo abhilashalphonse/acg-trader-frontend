@@ -130,11 +130,38 @@ try{
    await page.getByLabel('Email',{exact:true}).waitFor();
    await fit();
    if(width<500){
+    // WebKit can briefly report the previous document's viewport after navigation.
+    await page.waitForFunction(() => window.innerWidth < 500 && document.querySelector('.acg-auth-switch')?.offsetWidth > 0);
+    await page.evaluate(() => document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => resolve()))));
     const bounds=await page.getByLabel('Email',{exact:true}).boundingBox();
     assert.ok(bounds && bounds.y<340,'Mobile login form begins above the fold');
     assert.equal(await page.getByLabel('Email',{exact:true}).evaluate(el=>getComputedStyle(el).fontSize),'16px');
    }
    await page.screenshot({path:shotPrefix+'login-'+width+'.png'});
+   mark('account switch');
+   const current=page.locator('.acg-auth-switch [aria-current=page]');
+   const password=page.getByLabel('Password',{exact:true});
+   const accountLink=name=>page.getByRole('link',{name,exact:true});
+   assert.equal((await current.innerText()).trim(),'ACG Account');
+   await password.fill('fixture-only');
+   await page.getByRole('button',{name:'Show password'}).click();
+   assert.equal(await password.getAttribute('type'),'text');
+   await follow(accountLink('Broker / Prop'),'/login/broker');
+   await page.getByLabel('Provider ID',{exact:true}).waitFor();
+   assert.equal((await current.innerText()).trim(),'Broker / Prop');
+   assert.equal(await password.inputValue(),'');
+   assert.equal(await password.getAttribute('type'),'password');
+   await page.getByRole('button',{name:'Where to find your provider ID'}).click();
+   assert.ok(await page.locator('#tenant-help').isVisible());
+   await follow(accountLink('ACG Funded'),'/login/funded');
+   await page.getByLabel('Trading Account ID',{exact:true}).waitFor();
+   assert.equal(await page.locator('#tenant-help').count(),0);
+   await follow(accountLink('ACG Account'),'/login');
+   await page.getByLabel('Email',{exact:true}).waitFor();
+   assert.equal(await password.inputValue(),'');
+   await page.locator('summary').click();
+   assert.ok(await accountLink('Account security').isVisible());
+   await page.locator('summary').click();
    mark('signup');
    await page.getByRole('button',{name:'Create an account'}).click();
    await page.getByRole('heading',{name:'Create your account.'}).waitFor();
@@ -160,7 +187,7 @@ try{
    await page.screenshot({path:shotPrefix+'guest-'+width+'.png'});
    mark('guest to authorized broker login');
    await follow(page.locator('[data-acg-gated="account"]'),'/login/broker');
-   await page.getByText('Tenant ID / identifier',{exact:true}).waitFor({timeout:25000});
+   await page.getByText('Provider ID',{exact:true}).waitFor({timeout:25000});
    assert.equal(new URL(page.url()).pathname,'/login/broker');
    await fit();
    mark('broker login to guest');

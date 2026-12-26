@@ -273,7 +273,9 @@ test('Try Demo uses first-party personal session without Supabase tenant/partner
   assert.doesNotMatch(ui, /selectOrganization|orgs\.map|tenantId/);
   assert.match(ui, /\$100,000 virtual/);
   assert.doesNotMatch(ui, /acg-auth-footer/);
-  assert.match(ui, /href="\/login\/broker"/); // Separate provider route; never link tenants inside the personal auth flow.
+  assert.match(ui, /<AuthLayout/);
+  const layout = readFileSync(new URL('../src/components/AuthLayout.jsx', import.meta.url), 'utf8');
+  assert.match(layout, /href="\/login\/broker"/); // Separate provider route; never link tenants inside the personal auth flow.
   assert.match(ui, /supabaseOnboardingEnabled/);
 });
 

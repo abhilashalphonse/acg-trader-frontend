@@ -30,8 +30,8 @@ test('home clearly distinguishes ACG Funded sign-in and authorized organization 
 test('account connection screen identifies its issuer and requires explicit authorization', () => {
   const gate = source('src/components/SessionGate.jsx');
   assert.match(gate, /Only connect an account issued by an organization explicitly integrated with ACG Trader/);
-  assert.match(gate, /Have an ACG Funded trading account/);
-  assert.match(gate, /href="\/login\/funded"/);
+  assert.match(gate, /href="\/login\/funded">ACG Funded/);
+  assert.match(gate, /Use only the trading credentials from your provider/);
   assert.match(gate, /Platform developed by ACG-MANAGEMENT, UNIPESSOAL LDA, Portugal/);
   assert.match(gate, /Never enter a Google, email or banking password here/);
   assert.match(gate, /auth\.login\(\{ tenant, login, password: form\.password \}\)/);

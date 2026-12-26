@@ -1,48 +1,53 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const read = path => readFileSync(new URL('../' + path, import.meta.url),'utf8');
-test('standalone auth uses the approved editorial message without changing session ownership', () => {
- const jsx=read('src/components/StandaloneAuthPage.jsx');
- assert.doesNotMatch(jsx, /Your next chapter|acg-auth-eyebrow/);
- assert.match(jsx, /Trading\.<br\/>And beyond\./);
- assert.match(jsx, /Your markets\. Your tools\. Your workspace\./);
- assert.match(jsx, /ACG ACCOUNT/);
- assert.match(jsx, /Sign in to your trading workspace/);
- assert.match(jsx, /One account\. Your entire workspace/);
- assert.match(jsx, /loginPersonalDemo\(token\)/);
- assert.match(jsx, /browser\.signInPassword\(email, password\)/);
- assert.match(jsx, /browser\.signUp\(email, password\)/);
- assert.match(jsx, /browser\.signInGoogle\(\)/);
- assert.match(jsx, /browser\.recover\(email\)/);
- assert.match(jsx, /browser\.changePassword\(password\)/);
- assert.doesNotMatch(jsx, /acg-auth-footer|ACG TRADER \/ WORKSPACE|Simulated trading only|Connect Prop/);
- assert.match(jsx, /aria-label=\{visible \? 'Hide password' : 'Show password'\}/);
- assert.ok(jsx.includes('/account-security.html'));
- assert.match(jsx, /href="\/terminal" className="acg-auth-link-muted acg-auth-chart-link"/);
- assert.match(jsx, /href="\/login\/broker"/);
- assert.match(jsx, /Continue as guest/);
- assert.doesNotMatch(jsx, /url\.searchParams\.set\('acg_onboarding_audit'/);
+
+const read = path => readFileSync(new URL('../src/components/' + path, import.meta.url), 'utf8');
+const personal = read('StandaloneAuthPage.jsx');
+const layout = read('AuthLayout.jsx');
+const native = read('SessionGate.jsx');
+
+test('login starts with the account choice and keeps credentials in the selected route', () => {
+  assert.match(personal, /<AuthLayout/);
+  assert.match(native, /<AuthLayout/);
+  assert.match(layout, /<AccountSwitch account=\{account\}.*[\s\S]*?\{children\}/);
+  assert.match(layout, /href="\/login" aria-current=\{account === 'personal'/);
+  assert.match(layout, /href="\/login\/broker" aria-current=\{account === 'broker'/);
+  assert.match(layout, /ACG Account/);
+  assert.match(layout, /Broker \/ Prop/);
+  assert.doesNotMatch(layout, /useTraderAuth|signInPassword|auth\.login/);
+  assert.match(layout, /aria-label=\{visible \? 'Hide password' : 'Show password'\}/);
+  assert.match(layout, /href="\/terminal"/);
+  assert.match(layout, /Continue as guest/);
+  assert.match(layout, /<summary>.*Security/);
+  assert.match(native, /aria-controls="tenant-help"/);
+  assert.match(native, /id="tenant-help" hidden=\{!showHelp\}/);
 });
-test('monochrome auth art is standalone and mobile layout prioritizes the form', () => {
- const css=read('src/components/StandaloneAuthPage.editorial.css');
- const svg=read('public/media/acg-auth-glass-ribbon.svg');
- const jsx=read('src/components/StandaloneAuthPage.jsx');
- assert.ok(jsx.includes("import './StandaloneAuthPage.editorial.css'"));
- assert.match(css, /\.acg-auth-panel\{background:transparent;border:0/);
- assert.match(css, /@media\(max-width:760px\)/);
- assert.match(css, /flex-direction:column;align-items:stretch/);
- assert.match(css, /@media\(max-width:390px\)/);
- assert.match(css, /prefers-reduced-motion:reduce/);
- assert.match(css, /min-height:calc\(100dvh - 105px\)/);
- assert.doesNotMatch(css, /acg-auth-footer|acg-auth-eyebrow|acg-auth-fineprint/);
- assert.ok(svg.startsWith('<svg'));
- assert.ok(!svg.includes('<script'));
- assert.ok(css.includes('/media/acg-auth-glass-ribbon.svg'));
+
+test('personal authentication keeps its own session, recovery and registration', () => {
+  assert.doesNotMatch(personal, /One account\. Your entire workspace|Sign in to your trading workspace/);
+  assert.match(personal, /loginPersonalDemo\(token\)/);
+  assert.match(personal, /browser\.signInPassword\(email, password\)/);
+  assert.match(personal, /browser\.signUp\(email, password\)/);
+  assert.match(personal, /browser\.signInGoogle\(\)/);
+  assert.match(personal, /browser\.recover\(email\)/);
+  assert.match(personal, /browser\.changePassword\(password\)/);
+  assert.ok(personal.includes('/account-security.html'));
+  assert.doesNotMatch(personal, /url\.searchParams\.set\('acg_onboarding_audit'/);
 });
-test('mobile entry keeps personal auth form first and supports iOS inputs',()=>{
- const css=read('src/components/StandaloneAuthPage.editorial.css');
- assert.ok(css.includes('.acg-auth-story{display:none}'));
- assert.ok(css.includes('.acg-auth-input{height:50px;font-size:16px}'));
- assert.ok(css.includes('env(safe-area-inset-bottom)'));
+
+test('desktop keeps the editorial artwork and phones prioritize the form', () => {
+  const css = read('StandaloneAuthPage.editorial.css');
+  const controls = read('StandaloneAuthPage.css');
+  const svg = readFileSync(new URL('../public/media/acg-auth-glass-ribbon.svg', import.meta.url), 'utf8');
+  assert.match(layout, /Trading\.<br\/>And beyond\./);
+  assert.match(layout, /Your markets\. Your tools\. Your workspace\./);
+  assert.ok(layout.includes("import './StandaloneAuthPage.editorial.css'"));
+  assert.ok(css.includes('/media/acg-auth-glass-ribbon.svg'));
+  assert.ok(svg.startsWith('<svg'));
+  assert.ok(!svg.includes('<script'));
+  assert.match(css, /@media \(max-width: 960px\)[\s\S]*?\.acg-auth-story[^{]*\{ display: none/);
+  assert.match(controls, /\.acg-auth-input \{[^}]*font-size: 16px/);
+  assert.match(controls, /prefers-reduced-motion: reduce/);
+  assert.ok(css.includes('env(safe-area-inset-bottom)'));
 });
