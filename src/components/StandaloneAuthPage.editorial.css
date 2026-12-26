@@ -76,6 +76,8 @@
   .acg-auth-header { min-height: clamp(72px, 13svh, 94px); }
   .acg-auth-prism { height: clamp(72px, 13svh, 94px); background-size: 320px auto; background-position: left 47%; }
   .acg-auth-switch { margin-bottom: 18px; }
+  .acg-auth-provider { margin-bottom: 12px; }
+  .acg-auth-provider-note { font-size: 12px; margin-bottom: 10px; }
   .acg-auth-form { gap: 12px; }
   .acg-auth-field { gap: 5px; }
   .acg-auth-tools { padding-top: 4px; }

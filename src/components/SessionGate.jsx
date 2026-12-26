@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import AuthLayout, { Input } from './AuthLayout.jsx';
-import { ArrowUpRight, CircleHelp, Loader2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, CircleHelp, Loader2 } from 'lucide-react';
 import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import ACGStartupLoader from './ACGStartupLoader.jsx';
 import { approvedFundedUrl } from '../security/approvedAuthUrls.js';
-import { isBrokerLogin, isNativeAccountLogin, navigateEntry } from '../landing/landing-routing.js';
+import { isBrokerLogin, isNativeAccountLogin } from '../landing/landing-routing.js';
 
 function presentAuthError(error) {
   if (!error) return '';
@@ -98,11 +98,16 @@ export default function SessionGate({ children }) {
       <p>Never enter a Google, email or banking password here. <a href="/account-security.html">About this sign-in</a></p>
       <p>Platform developed by ACG-MANAGEMENT, UNIPESSOAL LDA, Portugal.</p>
     </>}>
-    <label className="acg-auth-funded-switch">
-      Use ACG Funded credentials
-      <input type="checkbox" role="switch" checked={!connectProp} disabled={submitting}
-        onChange={event => navigateEntry(event.target.checked ? '/login/funded' : '/login/broker')}/>
-    </label>
+    {connectProp ? (
+      <a className="acg-auth-provider" href="/login/funded">
+        Log in with ACG Funded <ArrowRight size={17} aria-hidden="true"/>
+      </a>
+    ) : (
+      <div className="acg-auth-provider">
+        <h2>ACG Funded</h2>
+        <a href="/login/broker">Change provider</a>
+      </div>
+    )}
     <form className="acg-auth-form" onSubmit={submit}>
       <Input label={connectProp ? 'Username or trading account ID' : 'Trading Account ID'}
         value={form.login} onChange={login => setForm(current => ({ ...current, login }))}

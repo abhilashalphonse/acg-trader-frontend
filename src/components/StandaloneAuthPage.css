@@ -34,40 +34,32 @@
 }
 .acg-auth-switch a:hover { color: #eee; }
 .acg-auth-switch [aria-current] { color: #fff; border-color: currentColor; }
-.acg-auth-funded-switch {
+.acg-auth-provider {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  min-height: 44px;
-  margin: -10px 0 12px;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  min-height: 46px;
+  margin-bottom: 18px;
   font-size: 14px;
-  font-weight: 550;
-  cursor: pointer;
+  font-weight: 600;
 }
-.acg-auth-funded-switch input {
-  appearance: none;
-  flex: none;
-  width: 42px;
-  height: 24px;
-  padding: 3px;
-  background: #414141;
+a.acg-auth-provider {
+  border: 1px solid var(--auth-line);
   border-radius: 999px;
-  cursor: pointer;
+  padding-inline: 18px;
 }
-.acg-auth-funded-switch input::before {
-  content: "";
-  display: block;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-}
-.acg-auth-funded-switch input:checked { background: #fff; }
-.acg-auth-funded-switch input:checked::before { transform: translateX(18px); background: #080808; }
-@media (forced-colors: active) {
-  .acg-auth-funded-switch input { appearance: auto; }
-  .acg-auth-funded-switch input::before { display: none; }
+a.acg-auth-provider:hover { background: #181818; }
+.acg-auth-panel .acg-auth-provider h2 { font-size: 21px; }
+.acg-auth-provider a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .acg-auth-button, .acg-auth-google, .acg-auth-find {
   display: flex;

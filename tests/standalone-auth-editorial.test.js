@@ -15,7 +15,9 @@ test('login starts with the account choice and keeps credentials in the selected
   assert.match(layout, /href="\/login\/broker" aria-current=\{account === 'broker'/);
   assert.doesNotMatch(layout, /ACG Funded|login\/funded/);
   assert.match(native, /<AuthLayout account="broker"/);
-  assert.match(native, /role="switch" checked=\{!connectProp\}/);
+  assert.doesNotMatch(native, /role="switch"/);
+  assert.match(native, /href="\/login\/funded">\s*Log in with ACG Funded/);
+  assert.match(native, /href="\/login\/broker">Change provider/);
   assert.match(layout, /ACG Trader Login/);
   assert.match(layout, /Broker \/ Prop Firm/);
   assert.doesNotMatch(layout, /useTraderAuth|signInPassword|auth\.login/);

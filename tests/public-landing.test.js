@@ -328,7 +328,8 @@ test('new domain uses canonical terminal deep links without breaking legacy fund
   assert.ok(nativeGate.includes('<AuthLayout'));
   const layout = readFileSync(new URL('../src/components/AuthLayout.jsx', import.meta.url), 'utf8');
   assert.ok(layout.includes('href="/login/broker"'));
-  assert.ok(nativeGate.includes("navigateEntry(event.target.checked ? '/login/funded' : '/login/broker')"));
+  assert.ok(nativeGate.includes('href="/login/funded"'));
+  assert.ok(nativeGate.includes('href="/login/broker"'));
   assert.equal(shouldOpenPublicHome('/', ''), true, 'bare home remains the public landing');
   for (const query of ['', '?acg_login=1', '?acg_connect_prop=1', '?ticket=legacy-launch', '?acg_ticket=legacy-launch']) {
     assert.equal(shouldOpenPublicHome('/terminal', query), false, 'terminal path never redirects to landing');
