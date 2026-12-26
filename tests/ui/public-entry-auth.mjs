@@ -155,6 +155,7 @@ try{
    assert.ok(await page.locator('#tenant-help').isVisible());
    await follow(accountLink('ACG Funded'),'/login/funded');
    await page.getByLabel('Trading Account ID',{exact:true}).waitFor();
+   assert.equal((await current.innerText()).trim(),'ACG Funded');
    assert.equal(await page.locator('#tenant-help').count(),0);
    await follow(accountLink('ACG Account'),'/login');
    await page.getByLabel('Email',{exact:true}).waitFor();

@@ -13,6 +13,7 @@ test('login starts with the account choice and keeps credentials in the selected
   assert.match(layout, /<AccountSwitch account=\{account\}.*[\s\S]*?\{children\}/);
   assert.match(layout, /href="\/login" aria-current=\{account === 'personal'/);
   assert.match(layout, /href="\/login\/broker" aria-current=\{account === 'broker'/);
+  assert.match(layout, /href="\/login\/funded" aria-current=\{account === 'funded'/);
   assert.match(layout, /ACG Account/);
   assert.match(layout, /Broker \/ Prop/);
   assert.doesNotMatch(layout, /useTraderAuth|signInPassword|auth\.login/);

@@ -93,13 +93,11 @@ export default function SessionGate({ children }) {
   };
 
   return <AuthLayout account={connectProp ? 'broker' : 'funded'}
-    fundedLink={connectProp && <a href="/login/funded">ACG Funded</a>}
     security={<>
       {connectProp && <p>Only connect an account issued by an organization explicitly integrated with ACG Trader.</p>}
       <p>Never enter a Google, email or banking password here. <a href="/account-security.html">About this sign-in</a></p>
       <p>Platform developed by ACG-MANAGEMENT, UNIPESSOAL LDA, Portugal.</p>
     </>}>
-    {!connectProp && <h2 className="acg-auth-funded">ACG Funded</h2>}
     <form className="acg-auth-form" onSubmit={submit}>
       <Input label={connectProp ? 'Username or trading account ID' : 'Trading Account ID'}
         value={form.login} onChange={login => setForm(current => ({ ...current, login }))}
@@ -123,7 +121,7 @@ export default function SessionGate({ children }) {
       {errorMessage && <p role="alert" className="acg-auth-error">{errorMessage}</p>}
       <button type="submit" disabled={submitting} className="acg-auth-button">
         {submitting && <Loader2 size={16} className="animate-spin" aria-hidden="true"/>}
-        {submitting ? 'Logging in…' : 'Log in'}
+        {submitting ? 'Logging in…' : <>Log in <ArrowUpRight size={18} aria-hidden="true"/></>}
       </button>
       {connectProp && <p className="acg-auth-panel-form-note acg-auth-provider-note">
         Use only the trading credentials from your provider.

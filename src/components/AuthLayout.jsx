@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { ChartNoAxesCombined, Eye, EyeOff, Landmark, ShieldCheck, UserRound } from 'lucide-react';
+import { ArrowUpRight, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import './StandaloneAuthPage.css';
 import './StandaloneAuthPage.editorial.css';
 
@@ -31,15 +31,18 @@ export function Input({ label, type = 'text', value, onChange, autoComplete, min
 function AccountSwitch({ account }) {
   return <nav className="acg-auth-switch" aria-label="Log in with">
     <a href="/login" aria-current={account === 'personal' ? 'page' : undefined}>
-      <UserRound size={17} aria-hidden="true"/> ACG Account
+      ACG Account
     </a>
     <a href="/login/broker" aria-current={account === 'broker' ? 'page' : undefined}>
-      <Landmark size={17} aria-hidden="true"/> Broker / Prop
+      Broker / Prop
+    </a>
+    <a href="/login/funded" aria-current={account === 'funded' ? 'page' : undefined}>
+      ACG Funded
     </a>
   </nav>;
 }
 
-export default function AuthLayout({ account, children, security, fundedLink }) {
+export default function AuthLayout({ account, children, security }) {
   return <main className="acg-auth">
     <div className="acg-auth-prism" aria-hidden="true"/>
     <div className="acg-auth-shade" aria-hidden="true"/>
@@ -58,10 +61,9 @@ export default function AuthLayout({ account, children, security, fundedLink }) 
         {children}
         <footer className="acg-auth-tools">
           <a href="/terminal">
-            <ChartNoAxesCombined size={15} aria-hidden="true"/>
             {account === 'broker' || account === 'funded' ? 'Back to charts' : 'Continue as guest'}
+            <ArrowUpRight size={15} aria-hidden="true"/>
           </a>
-          {account ? fundedLink : <a href="/login/broker">Broker / Prop</a>}
           <details className="acg-auth-security">
             <summary><ShieldCheck size={15} aria-hidden="true"/> Security</summary>
             <div className="acg-auth-disclosure">{security}</div>

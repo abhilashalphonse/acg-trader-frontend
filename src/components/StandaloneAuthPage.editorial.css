@@ -42,28 +42,41 @@
     display: flex;
     flex-direction: column;
     padding: env(safe-area-inset-top) max(24px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-    background: radial-gradient(ellipse 115% 55% at 15% 0%, #0c1937, transparent 78%), #020305;
   }
-  .acg-auth-story, .acg-auth-prism, .acg-auth-shade { display: none; }
-  .acg-auth-header { justify-content: center; min-height: clamp(98px, 18svh, 170px); padding: 0; }
-  .acg-auth-logo { width: 158px; }
+  .acg-auth-story, .acg-auth-shade { display: none; }
+  .acg-auth-header {
+    width: min(100%, 410px);
+    min-height: clamp(110px, 20svh, 186px);
+    padding: 0;
+  }
+  .acg-auth-logo { width: min(55%, 190px); }
+  .acg-auth-prism {
+    inset: env(safe-area-inset-top) 0 auto;
+    height: clamp(110px, 20svh, 186px);
+    width: 100%;
+    background-size: 510px auto;
+    background-position: left 51%;
+    transform: scaleX(-1);
+    filter: brightness(1.22);
+    mask-image: linear-gradient(black 72%, transparent);
+  }
   .acg-auth-layout { display: flex; width: min(100%, 410px); flex: 1; min-height: 0; padding: 0; }
   .acg-auth-panel { display: flex; flex-direction: column; width: 100%; align-self: stretch; }
-  .acg-auth-tools { margin-top: auto; font-size: 12px; border: 0; padding-top: 32px; }
-  .acg-auth-switch { margin-bottom: clamp(20px, 4svh, 34px); }
-  .acg-auth-switch a { font-size: 13px; gap: 7px; }
+  .acg-auth-tools { margin-top: auto; font-size: 13px; padding-top: 8px; }
+  .acg-auth-switch { margin-bottom: clamp(18px, 3svh, 28px); }
+  .acg-auth-switch a { font-size: clamp(13px, 3.75vw, 15px); }
   .acg-auth-form { gap: 16px; }
   .acg-auth-field-heading { font-size: 13px; }
 }
 @media (max-width: 370px) {
   .acg-auth { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
-  .acg-auth-switch a { gap: 5px; }
-  .acg-auth-tools svg { display: none; }
+  .acg-auth-switch a { font-size: clamp(12px, 4vw, 13px); }
 }
 @media (max-height: 730px) and (max-width: 960px) {
   .acg-auth-header { min-height: clamp(72px, 13svh, 94px); }
+  .acg-auth-prism { height: clamp(72px, 13svh, 94px); background-size: 320px auto; background-position: left 47%; }
   .acg-auth-switch { margin-bottom: 18px; }
   .acg-auth-form { gap: 12px; }
   .acg-auth-field { gap: 5px; }
-  .acg-auth-tools { padding-top: 16px; }
+  .acg-auth-tools { padding-top: 4px; }
 }

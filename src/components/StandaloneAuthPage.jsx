@@ -167,7 +167,6 @@ export default function StandaloneAuthPage() {
 
   const showBusy = busy && <Loader2 size={17} className="animate-spin" aria-hidden="true"/>;
   return <AuthLayout account={!enabled || mode === 'signin' ? 'personal' : null}
-    fundedLink={<a href="/login/funded">ACG Funded</a>}
     security={<p>{enabled && <>Google sign-in redirects to Google. Never enter your Google password here. </>}
       <a href="/account-security.html">Account security</a></p>}>
     {!enabled ? <div className="acg-auth-status">
@@ -207,6 +206,7 @@ export default function StandaloneAuthPage() {
           <Button submit disabled={busy}>
             {showBusy}{mode==='signup'?'Create account':mode==='recover'?'Send recovery link'
               :mode==='reset'?'Update password':'Log in'}
+            {!busy && <ArrowUpRight size={18} aria-hidden="true"/>}
           </Button>
           {['signin','signup'].includes(mode) && <>
             <div className="acg-auth-separator"><span>or</span></div>
