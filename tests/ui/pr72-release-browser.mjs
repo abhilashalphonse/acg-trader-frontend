@@ -211,15 +211,15 @@ try {
     await native.screenshot({path:path.join(path.dirname(process.env.PR72_E2E_REPORT),'public-desktop-before-login.png')});
     native.off('request',collectRequest);native.off('websocket',collectSocket);
     await guest.locator('[data-acg-gated="account"]').click();
-    await native.getByLabel('Tenant ID / identifier',{exact:true}).fill('acg-pr72-ci');
-    await native.getByRole('textbox',{name:'Username / Trading Account ID'}).fill(privateData.nativeLogin);
+    await native.getByLabel('Provider ID',{exact:true}).fill('acg-pr72-ci');
+    await native.getByRole('textbox',{name:'Username or trading account ID'}).fill(privateData.nativeLogin);
   }else{
     await native.goto(ui+'?acg_login=1');
     await native.getByRole('textbox',{name:'Trading Account ID'}).fill(privateData.nativeLogin);
   }
   await native.getByLabel('Password',{exact:true}).fill(privateData.nativePassword);
   const nativeAuth = native.waitForResponse(response=>response.url().endsWith('/v1/auth/login')&&response.request().method()==='POST');
-  await native.getByRole('button',{name:'Sign in'}).click();
+  await native.getByRole('button',{name:'Log in'}).click();
   assert.equal((await nativeAuth).status(),200,'native session must pass actual HTTP login');
   await native.getByRole('button',{name:'Switch trading account'}).waitFor({timeout:40000});
   if(publicAcceptance){

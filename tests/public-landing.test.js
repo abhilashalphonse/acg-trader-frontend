@@ -273,7 +273,9 @@ test('Try Demo uses first-party personal session without Supabase tenant/partner
   assert.doesNotMatch(ui, /selectOrganization|orgs\.map|tenantId/);
   assert.match(ui, /\$100,000 virtual/);
   assert.doesNotMatch(ui, /acg-auth-footer/);
-  assert.match(ui, /href="\/login\/broker"/); // Separate provider route; never link tenants inside the personal auth flow.
+  assert.match(ui, /<AuthLayout/);
+  const layout = readFileSync(new URL('../src/components/AuthLayout.jsx', import.meta.url), 'utf8');
+  assert.match(layout, /href="\/login\/broker"/); // Separate provider route; never link tenants inside the personal auth flow.
   assert.match(ui, /supabaseOnboardingEnabled/);
 });
 
@@ -322,8 +324,12 @@ test('new domain uses canonical terminal deep links without breaking legacy fund
   assert.ok(html.includes('href="/login"'));
   assert.ok(!html.includes('href="/?acg_login=1"'));
   assert.ok(!html.includes('href="/?acg_connect_prop=1"'));
-  assert.ok(authPage.includes('href="/login/funded"'));
+  assert.ok(authPage.includes('href="/login/broker"'));
+  assert.ok(nativeGate.includes('<AuthLayout'));
+  const layout = readFileSync(new URL('../src/components/AuthLayout.jsx', import.meta.url), 'utf8');
+  assert.ok(layout.includes('href="/login/broker"'));
   assert.ok(nativeGate.includes('href="/login/funded"'));
+  assert.ok(nativeGate.includes('href="/login/broker"'));
   assert.equal(shouldOpenPublicHome('/', ''), true, 'bare home remains the public landing');
   for (const query of ['', '?acg_login=1', '?acg_connect_prop=1', '?ticket=legacy-launch', '?acg_ticket=legacy-launch']) {
     assert.equal(shouldOpenPublicHome('/terminal', query), false, 'terminal path never redirects to landing');
