@@ -4,7 +4,7 @@ import { ArrowUpRight, CircleHelp, Loader2 } from 'lucide-react';
 import { useTraderAuth } from '../hooks/useTraderAuth.js';
 import ACGStartupLoader from './ACGStartupLoader.jsx';
 import { approvedFundedUrl } from '../security/approvedAuthUrls.js';
-import {isBrokerLogin,isNativeAccountLogin} from '../landing/landing-routing.js';
+import { isBrokerLogin, isNativeAccountLogin, navigateEntry } from '../landing/landing-routing.js';
 
 function presentAuthError(error) {
   if (!error) return '';
@@ -92,12 +92,17 @@ export default function SessionGate({ children }) {
     }
   };
 
-  return <AuthLayout account={connectProp ? 'broker' : 'funded'}
+  return <AuthLayout account="broker"
     security={<>
       {connectProp && <p>Only connect an account issued by an organization explicitly integrated with ACG Trader.</p>}
       <p>Never enter a Google, email or banking password here. <a href="/account-security.html">About this sign-in</a></p>
       <p>Platform developed by ACG-MANAGEMENT, UNIPESSOAL LDA, Portugal.</p>
     </>}>
+    <label className="acg-auth-funded-switch">
+      Use ACG Funded credentials
+      <input type="checkbox" role="switch" checked={!connectProp} disabled={submitting}
+        onChange={event => navigateEntry(event.target.checked ? '/login/funded' : '/login/broker')}/>
+    </label>
     <form className="acg-auth-form" onSubmit={submit}>
       <Input label={connectProp ? 'Username or trading account ID' : 'Trading Account ID'}
         value={form.login} onChange={login => setForm(current => ({ ...current, login }))}

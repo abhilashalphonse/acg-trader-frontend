@@ -176,7 +176,7 @@ export default function StandaloneAuthPage() {
       <p>Standalone email and Google registration are not enabled in this build.
         You can still sign in with an issued trading account.</p>
       <div className="acg-auth-status-actions">
-        <a href="/login/funded" className="acg-auth-button">Open existing login <ArrowUpRight size={16}/></a>
+        <a href="/login/broker" className="acg-auth-button">Broker / Prop Firm <ArrowUpRight size={16}/></a>
       </div>
     </div> : <>
       {['signin','signup','recover','reset'].includes(mode) && <>

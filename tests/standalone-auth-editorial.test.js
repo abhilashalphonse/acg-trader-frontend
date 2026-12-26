@@ -13,9 +13,11 @@ test('login starts with the account choice and keeps credentials in the selected
   assert.match(layout, /<AccountSwitch account=\{account\}.*[\s\S]*?\{children\}/);
   assert.match(layout, /href="\/login" aria-current=\{account === 'personal'/);
   assert.match(layout, /href="\/login\/broker" aria-current=\{account === 'broker'/);
-  assert.match(layout, /href="\/login\/funded" aria-current=\{account === 'funded'/);
-  assert.match(layout, /ACG Account/);
-  assert.match(layout, /Broker \/ Prop/);
+  assert.doesNotMatch(layout, /ACG Funded|login\/funded/);
+  assert.match(native, /<AuthLayout account="broker"/);
+  assert.match(native, /role="switch" checked=\{!connectProp\}/);
+  assert.match(layout, /ACG Trader Login/);
+  assert.match(layout, /Broker \/ Prop Firm/);
   assert.doesNotMatch(layout, /useTraderAuth|signInPassword|auth\.login/);
   assert.match(layout, /aria-label=\{visible \? 'Hide password' : 'Show password'\}/);
   assert.match(layout, /href="\/terminal"/);

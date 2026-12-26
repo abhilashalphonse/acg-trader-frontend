@@ -31,13 +31,10 @@ export function Input({ label, type = 'text', value, onChange, autoComplete, min
 function AccountSwitch({ account }) {
   return <nav className="acg-auth-switch" aria-label="Log in with">
     <a href="/login" aria-current={account === 'personal' ? 'page' : undefined}>
-      ACG Account
+      ACG Trader Login
     </a>
     <a href="/login/broker" aria-current={account === 'broker' ? 'page' : undefined}>
-      Broker / Prop
-    </a>
-    <a href="/login/funded" aria-current={account === 'funded' ? 'page' : undefined}>
-      ACG Funded
+      Broker / Prop Firm
     </a>
   </nav>;
 }
@@ -61,7 +58,7 @@ export default function AuthLayout({ account, children, security }) {
         {children}
         <footer className="acg-auth-tools">
           <a href="/terminal">
-            {account === 'broker' || account === 'funded' ? 'Back to charts' : 'Continue as guest'}
+            {account === 'broker' ? 'Back to charts' : 'Continue as guest'}
             <ArrowUpRight size={15} aria-hidden="true"/>
           </a>
           <details className="acg-auth-security">

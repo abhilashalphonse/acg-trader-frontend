@@ -15,13 +15,13 @@
 
 .acg-auth-switch {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
   margin-bottom: 28px;
   border-bottom: 1px solid #303030;
 }
 .acg-auth-switch a {
+  flex: 1;
   display: flex;
+  justify-content: center;
   align-items: center;
   min-height: 50px;
   font-size: 15px;
@@ -34,6 +34,41 @@
 }
 .acg-auth-switch a:hover { color: #eee; }
 .acg-auth-switch [aria-current] { color: #fff; border-color: currentColor; }
+.acg-auth-funded-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin: -10px 0 12px;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.acg-auth-funded-switch input {
+  appearance: none;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  padding: 3px;
+  background: #414141;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.acg-auth-funded-switch input::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+}
+.acg-auth-funded-switch input:checked { background: #fff; }
+.acg-auth-funded-switch input:checked::before { transform: translateX(18px); background: #080808; }
+@media (forced-colors: active) {
+  .acg-auth-funded-switch input { appearance: auto; }
+  .acg-auth-funded-switch input::before { display: none; }
+}
 .acg-auth-button, .acg-auth-google, .acg-auth-find {
   display: flex;
   align-items: center;
