@@ -671,6 +671,11 @@ export default function DesktopOrderTicketV4({
         <div className="v4-notice" role="status">{executionDisabledReason}</div>}
     </div>
     <div className="v4-execution-footer">
+      {account?.capabilities?.exposureVersion==='ACG_2STEP_V3'&&
+        <div className="v4-margin-summary">
+          <div><span>Used / cap</span><strong>{Number(account?.equity)>0&&account.usedMargin!=null?(100*account.usedMargin/account.equity).toFixed(1)+'%':'—'} / {account.riskPolicy?.maxMarginUsagePercent||50}%</strong></div>
+          <div><span>Est. max lots</span><strong>{affordable.valid?affordable.affordableLots:'—'}</strong></div>
+        </div>}
       <div className="v4-margin-summary">
         <div><span>Required margin</span><strong>{money(margin,currency)}</strong></div>
         <div><span>Free after</span><strong>{money(freeAfter,currency)}</strong></div>

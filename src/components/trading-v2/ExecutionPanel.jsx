@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Calculator, ChevronDown, CircleMinus, Info, Minus, Plus, Shield, Target, X, Check, SlidersHorizontal, Clock3 } from 'lucide-react';
 import { decimalPlaces, normalizeVolumeToStep } from '../../utils/tradingCommandNormalization.js';
+import { deriveV4AffordableVolume } from '../../utils/v4SliderSizing.js';
 import { effectiveLeverage, estimateLossAtStopWithCosts, estimateRequiredMargin, estimateStopRisk, riskSizingSupported } from '../../utils/tradingRisk.js';
 import { resolveExecutionPreview } from '../../utils/executionPricing.js';
 import { formatInstrumentPrice, instrumentPipSize } from '../../utils/instrumentFormatting.js';
@@ -717,6 +718,9 @@ export default function ExecutionPanel({
       : finiteQuote(market?.bid)
         ? Number(market.bid)
         : null;
+    const exposureV3 = account?.capabilities?.exposureVersion === 'ACG_2STEP_V3';
+    const maxLots = exposureV3 ? ['buy','sell'].map(side =>
+      deriveV4AffordableVolume({instrument:market,account,side}).affordableLots ?? '—') : null;
     const mobileMargin = referencePrice == null
       ? null
       : estimateRequiredMargin(referencePrice, normalizedLots, market, account);
@@ -822,6 +826,9 @@ export default function ExecutionPanel({
             )}
           </div>
 
+          {exposureV3 && <div className="text-center text-[10px] text-[#c2d2df]">
+            Used {account.usedMargin!=null && Number(account.equity)>0 ? (100*account.usedMargin/account.equity).toFixed(1)+'%' : '—'} / {account.riskPolicy?.maxMarginUsagePercent||50}% · Est. max lots BUY {maxLots[0]} / SELL {maxLots[1]}
+          </div>}
           <div className="acg-mobile-action-row mt-1.5 grid h-[64px] grid-cols-[1fr_1.02fr_1fr] gap-2">
             <button
               type="button"

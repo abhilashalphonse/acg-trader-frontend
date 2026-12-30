@@ -45,7 +45,9 @@ export function effectiveLeverage(account, instrument) {
   const accountLeverage = finitePositive(account?.leverage);
   const instrumentLeverage = finitePositive(instrument?.defaultLeverage);
   if (!accountLeverage || !instrumentLeverage) return null;
-  const leverageCeiling = Math.min(accountLeverage, instrumentLeverage);
+  const gold = account?.capabilities?.exposureVersion === 'ACG_2STEP_V3'
+    && String(instrument?.symbol).toUpperCase() === 'XAUUSD';
+  const leverageCeiling = Math.min(accountLeverage, instrumentLeverage, gold ? 25 : Infinity);
   const marginRate = finitePositive(instrument?.marginRate);
   // An explicit margin rate may increase required collateral, never bypass the
   // market/account leverage ceiling. Mirrors server execution-planner.

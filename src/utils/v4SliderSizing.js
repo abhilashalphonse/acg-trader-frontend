@@ -8,7 +8,8 @@
  * maximum and never the backend's execution validation.
  */
 import { estimateExecutionPrice } from './executionPricing.js';
-import { estimateOpeningRequirement, estimateLossAtStopWithCosts } from './tradingRisk.js';
+import { estimateRequiredMargin, estimateOpeningRequirement, estimateLossAtStopWithCosts } from './tradingRisk.js';
+import { convertFreshFx } from './verifiedFxConversion.js';
 import { resolveV4PositionSizing } from './v4ExecutionPrecision.js';
 
 const positive = value => value !== '' && value != null && Number.isFinite(Number(value)) && Number(value) > 0
@@ -48,7 +49,19 @@ export function deriveV4AffordableVolume({ instrument,account,side='buy',pending
       :positive(estimateExecutionPrice(instrument,side,lots)?.price);
     if (!marketPrice) return null;
     const opening=estimateOpeningRequirement(marketPrice,lots,instrument,account);
-    return Number.isFinite(opening)&&opening>=0?opening:null;
+    if (!Number.isFinite(opening)||opening<0) return null;
+    if (account?.capabilities?.exposureVersion !== 'ACG_2STEP_V3') return opening;
+    const margin=estimateRequiredMargin(marketPrice,lots,instrument,account);
+    const used=safeNumber(account.usedMargin), equity=positive(account.equity);
+    const buy=String(side).toLowerCase()==='buy';
+    const mark=positive(buy?instrument.bid:instrument.ask);
+    if (margin==null||used==null||!equity||(!pending&&!mark)) return null;
+    const pnl=pending?0:convertFreshFx((buy?mark-marketPrice:marketPrice-mark)*lots*Number(instrument.contractSize),
+      instrument.pnlCurrency||instrument.quoteCurrency,account.currency,account.conversionMarkets);
+    if (pnl==null) return null;
+    const projected=equity-(opening-margin)+pnl;
+    const cap=Math.min(50,positive(account.riskPolicy?.maxMarginUsagePercent)||50);
+    return used+margin>projected*cap/100+1e-8?freeMargin+1:opening;
   };
   const initial=requirement(low);
   if(initial===null) return {valid:false,affordableLots:null,reason:'OPENING_REQUIREMENT_UNKNOWN'};
